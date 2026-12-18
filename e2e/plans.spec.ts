@@ -20,7 +20,7 @@ import { delimiter, join } from 'node:path';
 
 import { expect, test, type Page } from '@playwright/test';
 
-import { FAKE_AGENT, launchCanopy, ROOT, soon, windowFrom } from './app';
+import { clickSoon, FAKE_AGENT, launchCanopy, poll, ROOT, soon, typeLine, windowFrom } from './app';
 
 let work = '';
 /** The same folder by the link macOS reaches it through: app data goes here, so the hook socket's path stays short. */
@@ -89,67 +89,67 @@ test('a repo’s plan across its open branches, live edits, and the source turne
   try {
     // Added: its roadmap has the format's headings, so Canopy offers the source, and reads nothing yet.
     await page.getByRole('button', { name: 'Add repository…' }).click();
-    await expect(page.getByText("plan-repo keeps a plan in Canopy's format")).toBeVisible();
+    await soon(page.getByText("plan-repo keeps a plan in Canopy's format")).toBeVisible();
     // Sprint 5.9: every repo has a tab; this one has no plan yet, and its roadmap is offered there too.
     await plansButton(page).click();
-    await expect(plans(page).getByRole('tab', { name: 'plan-repo' })).toHaveAttribute(
+    await soon(plans(page).getByRole('tab', { name: 'plan-repo' })).toHaveAttribute(
       'aria-selected',
       'true',
     );
-    await expect(plans(page).getByRole('heading', { name: 'No plan yet' })).toBeVisible();
-    await expect(plans(page).getByRole('button', { name: 'Turn on Plan source' })).toBeVisible();
-    await expect(plans(page).getByRole('button', { name: 'Start a plan' })).toHaveCount(0);
+    await soon(plans(page).getByRole('heading', { name: 'No plan yet' })).toBeVisible();
+    await soon(plans(page).getByRole('button', { name: 'Turn on Plan source' })).toBeVisible();
+    await soon(plans(page).getByRole('button', { name: 'Start a plan' })).toHaveCount(0);
 
     // Turned on from the repo's page in Settings.
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
     const settings = page.getByRole('region', { name: 'Settings' });
     await settings.getByRole('button', { name: 'plan-repo' }).click();
     await settings.getByRole('button', { name: 'Turn it on' }).click();
-    await expect(settings.getByLabel('Plan source')).toHaveValue('canopy');
-    await expect(settings.getByLabel('Roadmap')).toHaveValue('docs/roadmap.md');
+    await soon(settings.getByLabel('Plan source')).toHaveValue('canopy');
+    await soon(settings.getByLabel('Roadmap')).toHaveValue('docs/roadmap.md');
 
     // The plan, as main has it, with the task branch's row over it, tagged.
     await plansButton(page).click();
-    await expect(plans(page).getByRole('tab', { name: 'plan-repo' })).toHaveAttribute(
+    await soon(plans(page).getByRole('tab', { name: 'plan-repo' })).toHaveAttribute(
       'aria-selected',
       'true',
     );
-    await expect(plans(page).getByRole('alert', { name: 'Problems' })).toHaveCount(0);
-    await expect(plans(page).getByRole('region', { name: 'Phases' })).toContainText('5 · Plans');
-    await expect(plans(page).locator('tr[data-sprint="5.1"]')).toContainText('plans-view');
-    await expect(task(page, 'T2-16')).toHaveClass(/plans-changed/);
-    await expect(task(page, 'T2-16')).toContainText('~ task-t2-16-wrap-files');
-    await expect(task(page, 'T2-16').locator('.plans-status')).toHaveText('🟡');
-    await expect(task(page, 'T2-9')).not.toHaveClass(/plans-overlay/);
+    await soon(plans(page).getByRole('alert', { name: 'Problems' })).toHaveCount(0);
+    await soon(plans(page).getByRole('region', { name: 'Phases' })).toContainText('5 · Plans');
+    await soon(plans(page).locator('tr[data-sprint="5.1"]')).toContainText('plans-view');
+    await soon(task(page, 'T2-16')).toHaveClass(/plans-changed/);
+    await soon(task(page, 'T2-16')).toContainText('~ task-t2-16-wrap-files');
+    await soon(task(page, 'T2-16').locator('.plans-status')).toHaveText('🟡');
+    await soon(task(page, 'T2-9')).not.toHaveClass(/plans-overlay/);
 
     // An edit in the repo's folder, uncommitted, shows within 2 s.
     editTask('T2-9', (row) => row.replace('Finding them is unit-tested only', 'Edited live'));
-    await expect(task(page, 'T2-9')).toContainText('Edited live', { timeout: 2000 });
+    await soon(task(page, 'T2-9')).toContainText('Edited live', { timeout: 2000 });
 
     // Done and dropped tasks fold under a toggle (T5-7): hidden at first, shown in the roadmap's order once opened.
     const tasks = plans(page).getByRole('region', { name: 'Tasks' });
     const fold = tasks.getByRole('button', { name: '18 done or dropped ▸' });
-    await expect(task(page, 'T1-1')).toHaveCount(0);
-    await expect(fold).toHaveAttribute('aria-expanded', 'false');
+    await soon(task(page, 'T1-1')).toHaveCount(0);
+    await soon(fold).toHaveAttribute('aria-expanded', 'false');
     await fold.click();
     const unfold = tasks.getByRole('button', { name: '18 done or dropped ▾' });
-    await expect(unfold).toHaveAttribute('aria-expanded', 'true');
-    await expect(task(page, 'T1-1').locator('.plans-status')).toHaveText('🟢');
-    await expect(task(page, 'T1-1').locator('.plans-start-button')).toHaveCount(0);
-    await expect(tasks.locator('tr[data-task]').first()).toHaveAttribute('data-task', 'T1-1');
+    await soon(unfold).toHaveAttribute('aria-expanded', 'true');
+    await soon(task(page, 'T1-1').locator('.plans-status')).toHaveText('🟢');
+    await soon(task(page, 'T1-1').locator('.plans-start-button')).toHaveCount(0);
+    await soon(tasks.locator('tr[data-task]').first()).toHaveAttribute('data-task', 'T1-1');
 
     // The view keeps its place across Usage and back.
     await page.getByRole('button', { name: 'Usage', exact: true }).click();
-    await expect(plans(page)).toBeHidden();
+    await soon(plans(page)).toBeHidden();
     await plansButton(page).click();
-    await expect(task(page, 'T2-9')).toContainText('Edited live');
-    await expect(task(page, 'T1-1')).toBeVisible();
+    await soon(task(page, 'T2-9')).toContainText('Edited live');
+    await soon(task(page, 'T1-1')).toBeVisible();
 
     // Folded again, the done ones go.
     await unfold.click();
-    await expect(fold).toHaveAttribute('aria-expanded', 'false');
-    await expect(task(page, 'T1-1')).toHaveCount(0);
-    await expect(task(page, 'T2-9')).toBeVisible();
+    await soon(fold).toHaveAttribute('aria-expanded', 'false');
+    await soon(task(page, 'T1-1')).toHaveCount(0);
+    await soon(task(page, 'T2-9')).toBeVisible();
 
     // Turned off: the repo's tab has no plan again, and offers its roadmap.
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
@@ -162,9 +162,9 @@ test('a repo’s plan across its open branches, live edits, and the source turne
       .getByLabel('Plan source')
       .selectOption('none');
     await plansButton(page).click();
-    await expect(plans(page).getByRole('heading', { name: 'No plan yet' })).toBeVisible();
-    await expect(plans(page).getByRole('region', { name: 'Phases' })).toHaveCount(0);
-    await expect(plans(page).getByRole('tab')).toHaveCount(1);
+    await soon(plans(page).getByRole('heading', { name: 'No plan yet' })).toBeVisible();
+    await soon(plans(page).getByRole('region', { name: 'Phases' })).toHaveCount(0);
+    await soon(plans(page).getByRole('tab')).toHaveCount(1);
   } finally {
     await app.close();
   }
@@ -221,12 +221,12 @@ test('a plan opened before the saved repos load: an empty first answer, then the
   try {
     await plansButton(page).click();
     // The race happened: no repo listed yet, so main's answer to the view's first read had no plan.
-    await expect(plans(page).getByText('Add a repo to see its plan here.')).toBeVisible();
-    await expect(plans(page).getByRole('tab', { name: 'plan-repo' })).toBeVisible({
+    await soon(plans(page).getByText('Add a repo to see its plan here.')).toBeVisible();
+    await soon(plans(page).getByRole('tab', { name: 'plan-repo' })).toBeVisible({
       timeout: 10_000,
     });
     // Within a live check of the load (1 s), not after a focus or a reopening.
-    await expect(plans(page).locator('tr[data-sprint="1.3"]')).toBeVisible();
+    await soon(plans(page).locator('tr[data-sprint="1.3"]')).toBeVisible();
   } finally {
     await app.close();
   }
@@ -325,7 +325,7 @@ test('starting sessions from the plan: a worktree on the item’s branch, its pr
     // The setup script ran in the new worktree, out of the way: the panel never opened for it, and its tab closed once
     // it passed (sprint 5.17, P5), taking the card's mark with it (P6).
     const ran = join(work, 'setup-ran-start-repo-1.3');
-    await expect.poll(() => existsSync(ran)).toBe(true);
+    await poll(() => existsSync(ran)).toBe(true);
     expect(readFileSync(ran, 'utf8')).toBe('setup in start-repo-1.3 from start-repo\n');
     const panel = page.locator('.shell-panel');
     await soon(panel.getByRole('tab', { name: /^Setup/ })).toHaveCount(0);
@@ -480,9 +480,9 @@ test('sprints with further levels: under the sprint they extend, a show link to 
   const sprints = plans(page).getByRole('region', { name: 'Sprints', exact: true });
   try {
     await plansButton(page).click();
-    await expect(sprint('2.4.1.1')).toBeVisible();
+    await soon(sprint('2.4.1.1')).toBeVisible();
     // Read, not refused: the plan is loaded, and no row is a problem.
-    await expect(plans(page).getByRole('alert', { name: 'Problems' })).toHaveCount(0);
+    await soon(plans(page).getByRole('alert', { name: 'Problems' })).toHaveCount(0);
     // Under 2.4, which keeps its queue place; 2.4 is done, so it shows dimmed while they're open.
     const rows = sprints.locator('tr[data-sprint]');
     const order: string[] = [];
@@ -491,40 +491,40 @@ test('sprints with further levels: under the sprint they extend, a show link to 
     const at = order.indexOf('2.4');
     expect(order.slice(at, at + 4)).toEqual(['2.4', '2.4.1', '2.4.1.1', '2.4.2']);
     expect(order.indexOf('1.3')).toBeLessThan(at);
-    await expect(sprint('2.4')).toHaveClass(/plans-context/);
-    await expect(sprint('2.4.1')).toHaveAttribute('data-depth', '1');
-    await expect(sprint('2.4.1.1')).toHaveAttribute('data-depth', '2');
-    await expect(sprint('2.4.1.1').locator('.plans-tree')).toHaveText('└');
+    await soon(sprint('2.4')).toHaveClass(/plans-context/);
+    await soon(sprint('2.4.1')).toHaveAttribute('data-depth', '1');
+    await soon(sprint('2.4.1.1')).toHaveAttribute('data-depth', '2');
+    await soon(sprint('2.4.1.1').locator('.plans-tree')).toHaveText('└');
     // The branch's row, under 2.4 too, tagged with the branch.
-    await expect(sprint('2.4.2')).toHaveAttribute('data-depth', '1');
-    await expect(sprint('2.4.2')).toHaveClass(/plans-added/);
-    await expect(sprint('2.4.2')).toContainText('+ sprint-2.4.2-extra');
+    await soon(sprint('2.4.2')).toHaveAttribute('data-depth', '1');
+    await soon(sprint('2.4.2')).toHaveClass(/plans-added/);
+    await soon(sprint('2.4.2')).toContainText('+ sprint-2.4.2-extra');
     // A done sprint with nothing open under it still folds away.
-    await expect(sprint('2.3')).toHaveCount(0);
+    await soon(sprint('2.3')).toHaveCount(0);
     await plans(page).getByRole('button', { name: 'Close plans' }).click();
 
     // A show link to the deepest opens its row (5.11's `show`, with a deeper id).
     await page.getByRole('button', { name: 'New session in deep-repo' }).click();
-    await expect(terminal('s1')).toContainText('fake agent ready');
+    await soon(terminal('s1')).toContainText('fake agent ready');
     await page.locator('.session-terminal[data-session-key="s1"]').click();
     await page.keyboard.type('api show {"note":"Next up","plan":"2.4.1.1"}');
     await page.keyboard.press('Enter');
-    await expect(terminal('s1')).toContainText('in your Messages tab in Canopy');
+    await soon(terminal('s1')).toContainText('in your Messages tab in Canopy');
     await page.getByRole('tab', { name: /Messages/ }).click();
     await page
       .getByRole('region', { name: /^Messages of / })
       .locator('.message-row', { hasText: 'Next up' })
       .getByRole('button', { name: 'Open 2.4.1.1 in Plans' })
       .click();
-    await expect(plans(page)).toBeVisible();
-    await expect(sprint('2.4.1.1')).toHaveClass(/plans-focus/);
+    await soon(plans(page)).toBeVisible();
+    await soon(sprint('2.4.1.1')).toHaveClass(/plans-focus/);
 
     // Start on 2.4.1: a worktree on its branch, in a folder named from its id, its command typed.
     await sprint('2.4.1').hover();
     await sprint('2.4.1').getByRole('button', { name: 'Start 2.4.1' }).click();
-    await expect(plans(page)).toBeHidden();
-    await expect(session('s2')).toHaveClass(/selected/);
-    await expect(terminal('s2')).toContainText('> /sprint-start 2.4.1', { timeout: 10_000 });
+    await soon(plans(page)).toBeHidden();
+    await soon(session('s2')).toHaveClass(/selected/);
+    await soon(terminal('s2')).toContainText('> /sprint-start 2.4.1', { timeout: 10_000 });
     const folder = join(work, 'deep-repo-2.4.1');
     expect(execFileSync('git', ['-C', folder, 'branch', '--show-current']).toString().trim()).toBe(
       'sprint-2.4.1-follow-up',
@@ -559,7 +559,7 @@ test('a busy Start: Starting… on the row until the session shows, and a failur
   );
   git(busyRepo, 'config', 'core.hooksPath', hooks);
   /** Waits until git is held in the hook, so what the test sees next is the busy state during the slow part. */
-  const holding = () => expect.poll(() => existsSync(held), { timeout: 10_000 }).toBe(true);
+  const holding = () => poll(() => existsSync(held), 10_000).toBe(true);
   const release = (code: 0 | 1) => {
     writeFileSync(verdict, String(code));
   };
@@ -597,52 +597,52 @@ test('a busy Start: Starting… on the row until the session shows, and a failur
     await sprint('1.3').getByRole('button', { name: 'Start 1.3' }).click();
     await holding();
     const busy = sprint('1.3').getByRole('button', { name: 'Starting 1.3' });
-    await expect(busy).toBeVisible();
-    await expect(busy).toBeDisabled();
-    await expect(busy).toHaveText('Starting…');
-    await expect(busy.locator('.plans-spinner')).toBeVisible();
-    await expect(sprint('1.3')).toHaveAttribute('aria-busy', 'true');
+    await soon(busy).toBeVisible();
+    await soon(busy).toBeDisabled();
+    await soon(busy).toHaveText('Starting…');
+    await soon(busy.locator('.plans-spinner')).toBeVisible();
+    await soon(sprint('1.3')).toHaveAttribute('aria-busy', 'true');
     // Shown without the pointer on the row.
     await plans(page).getByRole('heading', { name: 'Plans', exact: true }).hover();
-    await expect(busy).toHaveCSS('opacity', '1');
+    await soon(busy).toHaveCSS('opacity', '1');
     // Every other Start waits, and a right-click opens no menu.
-    await expect(sprint('5.1').getByRole('button', { name: 'Start 5.1' })).toBeDisabled();
-    await expect(task(page, 'T2-17').getByRole('button', { name: 'Start T2-17' })).toBeDisabled();
+    await soon(sprint('5.1').getByRole('button', { name: 'Start 5.1' })).toBeDisabled();
+    await soon(task(page, 'T2-17').getByRole('button', { name: 'Start T2-17' })).toBeDisabled();
     await task(page, 'T2-17').click({ button: 'right' });
-    await expect(page.getByRole('dialog', { name: /^Start T2-17: / })).toHaveCount(0);
-    await expect(plans(page)).toBeVisible();
+    await soon(page.getByRole('dialog', { name: /^Start T2-17: / })).toHaveCount(0);
+    await soon(plans(page)).toBeVisible();
     // Released: the session shows and the view closes.
     release(0);
-    await expect(plans(page)).toBeHidden();
-    await expect(page.locator('.session[data-session-key="s1"]')).toHaveClass(/selected/);
+    await soon(plans(page)).toBeHidden();
+    await soon(page.locator('.session[data-session-key="s1"]')).toHaveClass(/selected/);
 
     // A Start that fails: the row says why, and its Start is back.
     await plansButton(page).click();
     await sprint('5.1').hover();
     await sprint('5.1').getByRole('button', { name: 'Start 5.1' }).click();
     await holding();
-    await expect(sprint('5.1').getByRole('button', { name: 'Starting 5.1' })).toBeDisabled();
+    await soon(sprint('5.1').getByRole('button', { name: 'Starting 5.1' })).toBeDisabled();
     release(1);
-    await expect(sprint('5.1').getByRole('alert')).toContainText("Couldn't create the worktree");
-    await expect(sprint('5.1')).not.toHaveAttribute('aria-busy');
-    await expect(sprint('5.1').getByRole('button', { name: 'Start 5.1' })).toBeEnabled();
-    await expect(plans(page)).toBeVisible();
+    await soon(sprint('5.1').getByRole('alert')).toContainText("Couldn't create the worktree");
+    await soon(sprint('5.1')).not.toHaveAttribute('aria-busy');
+    await soon(sprint('5.1').getByRole('button', { name: 'Start 5.1' })).toBeEnabled();
+    await soon(plans(page)).toBeVisible();
 
     // A place chosen in the right-click menu: the menu says Starting… and waits, and a failure shows there.
     await task(page, 'T2-17').click({ button: 'right' });
     const menu = page.getByRole('dialog', { name: /^Start T2-17: / });
     await menu.getByRole('button', { name: 'Create and start' }).click();
     await holding();
-    await expect(menu.getByRole('status')).toHaveText('Starting…');
-    await expect(menu.getByRole('button', { name: 'Create and start' })).toBeDisabled();
-    await expect(menu.getByRole('button', { name: /own folder/ })).toBeDisabled();
-    await expect(task(page, 'T2-17')).toHaveAttribute('aria-busy', 'true');
+    await soon(menu.getByRole('status')).toHaveText('Starting…');
+    await soon(menu.getByRole('button', { name: 'Create and start' })).toBeDisabled();
+    await soon(menu.getByRole('button', { name: /own folder/ })).toBeDisabled();
+    await soon(task(page, 'T2-17')).toHaveAttribute('aria-busy', 'true');
     release(1);
-    await expect(menu.getByRole('alert')).toContainText("Couldn't create the worktree");
-    await expect(menu.getByRole('status')).toHaveCount(0);
-    await expect(menu.getByRole('button', { name: /own folder/ })).toBeEnabled();
+    await soon(menu.getByRole('alert')).toContainText("Couldn't create the worktree");
+    await soon(menu.getByRole('status')).toHaveCount(0);
+    await soon(menu.getByRole('button', { name: /own folder/ })).toBeEnabled();
     // The menu has it, so the row doesn't say it twice.
-    await expect(task(page, 'T2-17').getByRole('alert')).toHaveCount(0);
+    await soon(task(page, 'T2-17').getByRole('alert')).toHaveCount(0);
   } finally {
     // Never leave git held in the hook.
     if (existsSync(held)) release(1);
@@ -715,21 +715,21 @@ test('Start on a branch name origin has: the menu says so, a merged copy’s tic
     await task(page, 'T2-17').hover();
     await task(page, 'T2-17').getByRole('button', { name: 'Start T2-17' }).click();
     const menu = page.getByRole('dialog', { name: /^Start T2-17: / });
-    await expect(menu.getByLabel('Branch and worktree name')).toHaveValue(merged);
-    await expect(menu).toContainText(
+    await soon(menu.getByLabel('Branch and worktree name')).toHaveValue(merged);
+    await soon(menu).toContainText(
       `origin has ${merged} already, merged (at ${mergedAt}): ticked below, that copy is deleted and the session starts on ${merged}; unticked, on ${merged}-2.`,
     );
     const tick = menu.getByRole('checkbox', {
       name: `Also delete its copy on origin with git push --delete (merged, at ${mergedAt})`,
     });
-    await expect(tick).not.toBeChecked();
+    await soon(tick).not.toBeChecked();
     // A name typed over it is a new branch origin hasn't got: no line, no tick.
     await menu.getByLabel('Branch and worktree name').fill('other-name');
-    await expect(menu.locator('.plan-start-origin')).toHaveCount(0);
+    await soon(menu.locator('.plan-start-origin')).toHaveCount(0);
     await menu.getByLabel('Branch and worktree name').fill(merged);
     await tick.check();
     await menu.getByRole('button', { name: 'Create and start' }).click();
-    await expect(plans(page)).toBeHidden();
+    await soon(plans(page)).toBeHidden();
     // Main deleted origin's copy, leased on the commit the menu showed, and started on the plan's own name.
     expect(onOrigin(merged)).toBe(false);
     expect(read(join(work, 'origin-repo-t2-17'), 'branch', '--show-current')).toBe(merged);
@@ -739,12 +739,12 @@ test('Start on a branch name origin has: the menu says so, a merged copy’s tic
     await task(page, 'T2-16').hover();
     await task(page, 'T2-16').getByRole('button', { name: 'Start T2-16' }).click();
     const second = page.getByRole('dialog', { name: /^Start T2-16: / });
-    await expect(second).toContainText(
+    await soon(second).toContainText(
       `origin has ${unmerged} already, with commits not merged (at ${unmergedAt}): the session starts on ${unmerged}-2.`,
     );
-    await expect(second.getByRole('checkbox')).toHaveCount(0);
+    await soon(second.getByRole('checkbox')).toHaveCount(0);
     await second.getByRole('button', { name: 'Create and start' }).click();
-    await expect(plans(page)).toBeHidden();
+    await soon(plans(page)).toBeHidden();
     expect(onOrigin(unmerged)).toBe(true);
     expect(read(join(work, 'origin-repo-t2-16'), 'branch', '--show-current')).toBe(`${unmerged}-2`);
   } finally {
@@ -793,28 +793,28 @@ test('start a plan: a repo with none gets Start a plan, the plugin offered, the 
   const terminal = page.locator('.session-terminal[data-session-key="s1"] .xterm-rows');
   try {
     await plansButton(page).click();
-    await expect(plans(page).getByRole('tab', { name: 'init-repo' })).toHaveAttribute(
+    await soon(plans(page).getByRole('tab', { name: 'init-repo' })).toHaveAttribute(
       'aria-selected',
       'true',
     );
-    await expect(plans(page).getByRole('heading', { name: 'No plan yet' })).toBeVisible();
+    await soon(plans(page).getByRole('heading', { name: 'No plan yet' })).toBeVisible();
     // No *Issues* section without a plan source (the issues brief, amended in 5.8).
-    await expect(plans(page).getByRole('region', { name: 'Issues' })).toHaveCount(0);
+    await soon(plans(page).getByRole('region', { name: 'Issues' })).toHaveCount(0);
 
     // The plugin is off: the click offers to turn it on, and nothing starts until then.
     await plans(page).getByRole('button', { name: 'Start a plan' }).click();
     const ask = plans(page).getByRole('group', { name: 'Turn on the workflow plugin' });
-    await expect(ask).toContainText('which is off for init-repo');
-    await expect(page.locator('.session')).toHaveCount(0);
-    await ask.getByRole('button', { name: 'Turn on and start' }).click();
+    await soon(ask).toContainText('which is off for init-repo');
+    await soon(page.locator('.session')).toHaveCount(0);
+    await clickSoon(ask.getByRole('button', { name: 'Turn on and start' }));
 
     // A session in the repo's own folder, the skill typed with its prefix, never sent.
-    await expect(plans(page)).toBeHidden();
-    await expect(page.locator('.session[data-session-key="s1"]')).toHaveClass(/selected/);
-    await expect(terminal).toContainText('> /canopy:plan-init', { timeout: 10_000 });
+    await soon(plans(page)).toBeHidden();
+    await soon(page.locator('.session[data-session-key="s1"]')).toHaveClass(/selected/);
+    await soon(terminal).toContainText('> /canopy:plan-init', { timeout: 10_000 });
     // A window that must pass (sprint 4.4, P8): typed, never sent; the fake would draw a new prompt after a line.
     await page.waitForTimeout(500);
-    await expect(terminal).not.toContainText(/plan-init\s*>/);
+    await soon(terminal).not.toContainText(/plan-init\s*>/);
     const saved = JSON.parse(readFileSync(join(data, 'repos.json'), 'utf8')) as {
       repos: { workflow?: boolean }[];
     };
@@ -822,13 +822,13 @@ test('start a plan: a repo with none gets Start a plan, the plugin offered, the 
 
     // The skill's roadmap, uncommitted: the tab offers the source within 2 s, and one click shows the plan.
     await plansButton(page).click();
-    await expect(plans(page).getByRole('button', { name: 'Start a plan' })).toBeVisible();
+    await soon(plans(page).getByRole('button', { name: 'Start a plan' })).toBeVisible();
     cpSync(join(ROOT, 'src/main/plans/fixture/docs'), join(initRepo, 'docs'), { recursive: true });
     const turnOn = plans(page).getByRole('button', { name: 'Turn on Plan source' });
-    await expect(turnOn).toBeVisible({ timeout: 2000 });
+    await soon(turnOn).toBeVisible({ timeout: 2000 });
     await turnOn.click();
-    await expect(plans(page).getByRole('region', { name: 'Phases' })).toContainText('5 · Plans');
-    await expect(plans(page).getByRole('heading', { name: 'No plan yet' })).toHaveCount(0);
+    await soon(plans(page).getByRole('region', { name: 'Phases' })).toContainText('5 · Plans');
+    await soon(plans(page).getByRole('heading', { name: 'No plan yet' })).toHaveCount(0);
   } finally {
     await app.close();
   }
@@ -961,11 +961,7 @@ test('two plans in a repo: both offered in Settings, a tab each in Plans, a keye
     await where.getByRole('button', { name: 'Start' }).click();
     const other = page.locator('.session-terminal[data-session-key="s2"] .xterm-rows');
     await soon(other).toContainText('fake agent ready');
-    const type = async (line: string) => {
-      await page.locator('.session-terminal[data-session-key="s2"]').click();
-      await page.keyboard.type(line);
-      await page.keyboard.press('Enter');
-    };
+    const type = (line: string) => typeLine(page, 's2', line);
     await type('api sessions');
     await soon(other).toContainText('name=two-plans-ops-1.2 item=ops-1.2');
     await type('api repos');

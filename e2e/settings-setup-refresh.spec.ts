@@ -11,7 +11,7 @@ import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 
 import type { CanopyApi } from '../src/shared/api';
-import { launchCanopy } from './app';
+import { clickSoon, launchCanopy, soon } from './app';
 
 let workLink = '';
 let work = '';
@@ -112,7 +112,7 @@ test('the open settings page reads the script again when the window regains focu
 
   try {
     await open();
-    await expect(status).toHaveText('Trusted');
+    await soon(status).toHaveText('Trusted');
 
     // Edited on disk while the page shows (an editor, a pull); the window then comes back. A hidden window gets no
     // focus from the system, so the test sends the event the window gets.
@@ -120,16 +120,16 @@ test('the open settings page reads the script again when the window regains focu
     await page.evaluate(() =>
       (globalThis as unknown as EventTarget).dispatchEvent(new Event('focus')),
     );
-    await expect(status).toHaveText('Changed since you trusted it');
-    await expect(change.locator('.diff-view')).toContainText('version 2');
+    await soon(status).toHaveText('Changed since you trusted it');
+    await soon(change.locator('.diff-view')).toContainText('version 2');
 
     // Back to the trusted text: trusted again, and the change goes.
     writeFileSync(script, version(1));
     await page.evaluate(() =>
       (globalThis as unknown as EventTarget).dispatchEvent(new Event('focus')),
     );
-    await expect(status).toHaveText('Trusted');
-    await expect(change).toHaveCount(0);
+    await soon(status).toHaveText('Trusted');
+    await soon(change).toHaveCount(0);
   } finally {
     await app.close();
   }
@@ -149,7 +149,7 @@ test('a trust in a Setup tab that answers another tab reaches the open settings 
 
   try {
     await page.getByRole('button', { name: 'New session in answer-repo' }).click();
-    await expect(terminal('s1')).toContainText('fake agent ready');
+    await soon(terminal('s1')).toContainText('fake agent ready');
 
     // A pulled change, then two worktrees from one confirmed ask: both setup tabs wait on version 2.
     writeFileSync(script, version(2));
@@ -163,10 +163,10 @@ test('a trust in a Setup tab that answers another tab reaches the open settings 
     await page.keyboard.type(`api start_sessions ${JSON.stringify({ sessions })}`);
     await page.keyboard.press('Enter');
     const asks = page.getByRole('region', { name: 'A session asks you' });
-    await asks.getByRole('button', { name: 'Confirm' }).click();
-    await expect(asks).toHaveCount(0);
-    await expect(session('s2').locator('.setup-mark.asks')).toHaveText('setup changed');
-    await expect(session('s3').locator('.setup-mark.asks')).toHaveText('setup changed');
+    await clickSoon(asks.getByRole('button', { name: 'Confirm' }));
+    await soon(asks).toHaveCount(0);
+    await soon(session('s2').locator('.setup-mark.asks')).toHaveText('setup changed');
+    await soon(session('s3').locator('.setup-mark.asks')).toHaveText('setup changed');
 
     // The first worktree's session id, as the session API gives it.
     await session('s1').click();
@@ -174,12 +174,12 @@ test('a trust in a Setup tab that answers another tab reaches the open settings 
     await page.keyboard.type('api sessions');
     await page.keyboard.press('Enter');
     const listed = /branch=task-t1-1-a .*?id=([0-9a-f-]{36})/;
-    await expect(terminal('s1')).toContainText(listed);
+    await soon(terminal('s1')).toContainText(listed);
     const id = listed.exec((await terminal('s1').textContent()) ?? '')?.[1] ?? '';
     expect(id).not.toBe('');
 
     await open();
-    await expect(status).toHaveText('Changed since you trusted it');
+    await soon(status).toHaveText('Changed since you trusted it');
 
     // The first worktree's Setup tab trusts version 2, by the call its own *Trust this version* makes: the settings
     // page covers the tabs, so this stands in for a tab no longer behind it. Main answers the second tab, and the page
@@ -194,10 +194,8 @@ test('a trust in a Setup tab that answers another tab reaches the open settings 
         }),
       id,
     );
-    await expect(status).toHaveText('Trusted');
-    await expect(settings.getByRole('region', { name: "The setup script's change" })).toHaveCount(
-      0,
-    );
+    await soon(status).toHaveText('Trusted');
+    await soon(settings.getByRole('region', { name: "The setup script's change" })).toHaveCount(0);
   } finally {
     await app.close();
   }

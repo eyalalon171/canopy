@@ -8,9 +8,9 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { expect, test, type Locator } from '@playwright/test';
+import { test, type Locator } from '@playwright/test';
 
-import { launchCanopy } from './app';
+import { launchCanopy, soon } from './app';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -90,52 +90,52 @@ test('usage: active and working time per session, and a card of each light on ho
 
   // Beside its spend: a's active time is all but its 8 h idle, its working time its working and background.
   const a = view.getByRole('region', { name: 'Per session' }).locator('[data-session-id="a"]');
-  await expect(a.locator('.usage-active')).toHaveText('3.0 h');
-  await expect(a.locator('.usage-working')).toHaveText('2.6 h');
+  await soon(a.locator('.usage-active')).toHaveText('3.0 h');
+  await soon(a.locator('.usage-working')).toHaveText('2.6 h');
   const b = view.getByRole('region', { name: 'Per session' }).locator('[data-session-id="b"]');
-  await expect(b.locator('.usage-active')).toHaveText('28 m');
-  await expect(b.locator('.usage-working')).toHaveText('25 m');
-  await expect(card).toHaveCount(0);
+  await soon(b.locator('.usage-active')).toHaveText('28 m');
+  await soon(b.locator('.usage-working')).toHaveText('25 m');
+  await soon(card).toHaveCount(0);
 
   // Today's bar in the time chart: a's and c's time, light by light, and its spend.
   const timeChart = view.getByRole('region', { name: 'Session time per day, by light' });
   await timeChart.locator(`.usage-bar[data-day="${today}"]`).hover();
-  await expect(card).toBeVisible();
-  await expect(cardValue(card, 'Spend')).toHaveText('$4.51');
-  await expect(cardValue(card, 'Working')).toHaveText('1.5 h');
-  await expect(cardValue(card, 'Background')).toHaveText('50 m');
-  await expect(cardValue(card, 'Needs you')).toHaveText('12 m');
-  await expect(cardValue(card, 'Idle (finished or seen)')).toHaveText('4.0 h');
-  await expect(cardValue(card, 'Active (all but idle)')).toHaveText('2.5 h');
-  await expect(cardValue(card, 'Working + background')).toHaveText('2.3 h');
-  await expect(cardValue(card, 'In all')).toHaveText('6.5 h');
+  await soon(card).toBeVisible();
+  await soon(cardValue(card, 'Spend')).toHaveText('$4.51');
+  await soon(cardValue(card, 'Working')).toHaveText('1.5 h');
+  await soon(cardValue(card, 'Background')).toHaveText('50 m');
+  await soon(cardValue(card, 'Needs you')).toHaveText('12 m');
+  await soon(cardValue(card, 'Idle (finished or seen)')).toHaveText('4.0 h');
+  await soon(cardValue(card, 'Active (all but idle)')).toHaveText('2.5 h');
+  await soon(cardValue(card, 'Working + background')).toHaveText('2.3 h');
+  await soon(cardValue(card, 'In all')).toHaveText('6.5 h');
   await page.mouse.move(1, 1);
-  await expect(card).toHaveCount(0);
+  await soon(card).toHaveCount(0);
 
   // The same day's bar in the spend chart shows the same card.
   const spendChart = view.getByRole('region', { name: 'Spend per day' });
   await spendChart.locator(`.usage-bar[data-day="${today}"]`).hover();
-  await expect(cardValue(card, 'Spend')).toHaveText('$4.51');
-  await expect(cardValue(card, 'Background')).toHaveText('50 m');
+  await soon(cardValue(card, 'Spend')).toHaveText('$4.51');
+  await soon(cardValue(card, 'Background')).toHaveText('50 m');
   await page.mouse.move(1, 1);
-  await expect(card).toHaveCount(0);
+  await soon(card).toHaveCount(0);
 
   // A session's split: its own lights, under its name; a light with no time isn't listed.
   await b.locator('.usage-split').hover();
-  await expect(card.locator('.usage-card-head')).toHaveText('fix the resize test');
-  await expect(cardValue(card, 'Needs you')).toHaveText('3 m');
-  await expect(cardValue(card, 'Active (all but idle)')).toHaveText('28 m');
-  await expect(card.getByText('Background', { exact: true })).toHaveCount(0);
+  await soon(card.locator('.usage-card-head')).toHaveText('fix the resize test');
+  await soon(cardValue(card, 'Needs you')).toHaveText('3 m');
+  await soon(cardValue(card, 'Active (all but idle)')).toHaveText('28 m');
+  await soon(card.getByText('Background', { exact: true })).toHaveCount(0);
   await page.mouse.move(1, 1);
-  await expect(card).toHaveCount(0);
+  await soon(card).toHaveCount(0);
 
   // Focused, a split shows its card too, and loses it on blur; a repo's split names the repo.
   const beta = view.getByRole('region', { name: 'Per repo' }).locator('tr', { hasText: 'beta' });
   await beta.locator('.usage-split').focus();
-  await expect(card.locator('.usage-card-head')).toHaveText('beta');
-  await expect(cardValue(card, 'Working + background')).toHaveText('36 m');
+  await soon(card.locator('.usage-card-head')).toHaveText('beta');
+  await soon(cardValue(card, 'Working + background')).toHaveText('36 m');
   await beta.locator('.usage-split').blur();
-  await expect(card).toHaveCount(0);
+  await soon(card).toHaveCount(0);
 
   await app.close();
 });
@@ -151,27 +151,27 @@ test("usage: Canopy's own session's spend is a line of its own, in no repo's tot
   });
   try {
     const canopyCard = page.locator('.canopy-pinned .session');
-    await expect(canopyCard).toHaveCount(1, { timeout: 10_000 });
+    await soon(canopyCard).toHaveCount(1, { timeout: 10_000 });
     const key = (await canopyCard.getAttribute('data-session-key')) ?? '';
     const terminal = page.locator(`.session-terminal[data-session-key="${key}"]`);
     await canopyCard.click();
-    await expect(terminal.locator('.xterm-rows')).toContainText('fake agent ready');
+    await soon(terminal.locator('.xterm-rows')).toContainText('fake agent ready');
     for (const line of ['prompt how are the projects doing', 'usage 10 0.5']) {
       await terminal.click();
       await page.keyboard.type(line);
       await page.keyboard.press('Enter');
     }
-    await expect(canopyCard.locator('.usage-percent')).toHaveText('10%');
+    await soon(canopyCard.locator('.usage-percent')).toHaveText('10%');
 
     await page.getByRole('button', { name: 'Usage', exact: true }).click();
     const view = page.getByRole('region', { name: 'Usage' });
     const perRepo = view.getByRole('region', { name: 'Per repo' });
     const line = perRepo.locator('tr.usage-canopy');
-    await expect(line.locator('td').first()).toHaveText('Canopy');
-    await expect(line.locator('td.n').first()).toHaveText('$0.50');
+    await soon(line.locator('td').first()).toHaveText('Canopy');
+    await soon(line.locator('td.n').first()).toHaveText('$0.50');
     // Its folder is no repo: no repo row for it, and it isn't listed among the sessions.
-    await expect(perRepo.locator('tbody tr')).toHaveCount(1);
-    await expect(view.getByRole('region', { name: 'Per session' }).locator('tbody tr')).toHaveCount(
+    await soon(perRepo.locator('tbody tr')).toHaveCount(1);
+    await soon(view.getByRole('region', { name: 'Per session' }).locator('tbody tr')).toHaveCount(
       0,
     );
   } finally {

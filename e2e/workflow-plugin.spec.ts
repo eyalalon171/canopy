@@ -11,7 +11,7 @@ import { join } from 'node:path';
 
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 
-import { expectCardLabel, launchCanopy } from './app';
+import { expectCardLabel, launchCanopy, soon, typeLine } from './app';
 
 let work = '';
 
@@ -27,12 +27,6 @@ test.afterAll(() => {
 const terminalText = (page: Page, key: string) =>
   page.locator(`.session-terminal[data-session-key="${key}"] .xterm-rows`);
 const row = (page: Page, key: string) => page.locator(`.session[data-session-key="${key}"]`);
-
-async function type(page: Page, key: string, line: string): Promise<void> {
-  await page.locator(`.session-terminal[data-session-key="${key}"]`).click();
-  await page.keyboard.type(line);
-  await page.keyboard.press('Enter');
-}
 
 async function quit(app: ElectronApplication): Promise<void> {
   const closed = app.waitForEvent('close');
@@ -67,31 +61,31 @@ test('workflow plugin: off by default, then on for new and reopened sessions, th
 
   // Off by default: a session gets no plugin.
   await page.getByRole('button', { name: 'New session' }).click();
-  await expect(row(page, 's1')).toHaveAttribute('data-light', 'idle');
-  await expect(terminalText(page, 's1')).toContainText('fake agent ready');
-  await expect(terminalText(page, 's1')).not.toContainText('plugins:');
+  await soon(row(page, 's1')).toHaveAttribute('data-light', 'idle');
+  await soon(terminalText(page, 's1')).toContainText('fake agent ready');
+  await soon(terminalText(page, 's1')).not.toContainText('plugins:');
 
   // Turned on: the page says it applies to sessions started from now on, and the running one is left as it is.
   const { settings, box } = await workflowBox(page);
-  await expect(box).not.toBeChecked();
+  await soon(box).not.toBeChecked();
   await box.check();
-  await expect(settings.getByRole('status')).toContainText(
+  await soon(settings.getByRole('status')).toContainText(
     'On for sessions started or reopened from now on',
   );
   await page.getByRole('button', { name: 'Close Settings' }).click();
-  await expect(terminalText(page, 's1')).not.toContainText('plugins:');
+  await soon(terminalText(page, 's1')).not.toContainText('plugins:');
 
   // A new session loads Canopy's plugin, found by its manifest.
   await page.getByRole('button', { name: 'New session' }).click();
   const where = page.getByRole('dialog', { name: 'New session in wf-repo' });
   await where.getByRole('radio', { name: /repo's own folder/ }).check();
   await where.getByRole('button', { name: 'Start' }).click();
-  await expect(row(page, 's2')).toHaveAttribute('data-light', 'idle');
-  await expect(terminalText(page, 's2')).toContainText('plugins: canopy');
+  await soon(row(page, 's2')).toHaveAttribute('data-light', 'idle');
+  await soon(terminalText(page, 's2')).toContainText('plugins: canopy');
   // A conversation to reopen: it exists once it has had a prompt.
-  await type(page, 's2', 'work');
+  await typeLine(page, 's2', 'work');
   await expectCardLabel(row(page, 's2'), 'work on the fake task');
-  await type(page, 's2', 'done');
+  await typeLine(page, 's2', 'done');
   await quit(first.app);
   const saved = JSON.parse(readFileSync(join(data, 'repos.json'), 'utf8')) as {
     repos: Record<string, unknown>[];
@@ -104,11 +98,11 @@ test('workflow plugin: off by default, then on for new and reopened sessions, th
   const reopened = second.page.locator('.session-terminal .xterm-rows', {
     hasText: 'fake agent resumed',
   });
-  await expect(reopened).toContainText('plugins: canopy');
+  await soon(reopened).toContainText('plugins: canopy');
 
   // Turned off: a session started after has none.
   const { box: again } = await workflowBox(second.page);
-  await expect(again).toBeChecked();
+  await soon(again).toBeChecked();
   await again.uncheck();
   await second.page.getByRole('button', { name: 'Close Settings' }).click();
   const before = await second.page.locator('.session').count();
@@ -116,11 +110,11 @@ test('workflow plugin: off by default, then on for new and reopened sessions, th
   const dialog = second.page.getByRole('dialog', { name: 'New session in wf-repo' });
   await dialog.getByRole('radio', { name: /repo's own folder/ }).check();
   await dialog.getByRole('button', { name: 'Start' }).click();
-  await expect(second.page.locator('.session')).toHaveCount(before + 1);
+  await soon(second.page.locator('.session')).toHaveCount(before + 1);
   const newest = second.page.locator('.session-terminal .xterm-rows', {
     hasText: 'fake agent ready',
   });
-  await expect(newest).toHaveCount(1);
-  await expect(newest).not.toContainText('plugins:');
+  await soon(newest).toHaveCount(1);
+  await soon(newest).not.toContainText('plugins:');
   await quit(second.app);
 });

@@ -21,7 +21,7 @@ import { join } from 'node:path';
 
 import { expect, test, type ElectronApplication } from '@playwright/test';
 
-import { launchCanopy, soon, typeLine } from './app';
+import { clickSoon, launchCanopy, poll, soon, typeLine } from './app';
 
 let workLink = '';
 let work = '';
@@ -227,23 +227,18 @@ test('activity: a turn with its calls within 2 s of Stop, one row per call and p
   const ask = JSON.stringify({ where: 'folder', prompt: 'where am I now' });
   await type('s1', `api start_session ${ask}`);
   await soon(asks).toContainText('Start a session');
-  await asks.getByRole('button', { name: 'Decline' }).click();
+  await clickSoon(asks.getByRole('button', { name: 'Decline' }));
   await soon(asks).toHaveCount(0);
   await type('s1', `api start_session ${ask}`);
   await soon(asks).toContainText('Start a session');
-  await asks.getByRole('button', { name: 'Confirm' }).click();
+  await clickSoon(asks.getByRole('button', { name: 'Confirm' }));
   await soon(terminal('s2')).toContainText('fake agent ready', { timeout: 20_000 });
   await type('s2', '/exit');
   await soon(session('s2')).toHaveAttribute('data-light', 'exited');
 
   // The day's file: every call the server answered is one row, the turn's prompt kept to 200 characters, and one line
   // per window action.
-  await expect
-    .poll(() => rowsIn(today).filter((r) => r['kind'] === 'window').length, {
-      timeout: 5_000,
-      intervals: [100],
-    })
-    .toBe(6);
+  await poll(() => rowsIn(today).filter((r) => r['kind'] === 'window').length, 5_000).toBe(6);
   const rows = rowsIn(today);
   const calls = rows.filter((r) => r['kind'] === 'call');
   expect(calls.map((c) => [c['tool'], c['outcome']])).toEqual([
@@ -348,12 +343,7 @@ test('activity: each Fly card action is a line, by key or click, with what main 
   page.on('pageerror', (error) => problems.push(error.message));
   const session = (key: string) => page.locator(`.session[data-session-key="${key}"]`);
   const pane = (key: string) => page.locator(`.session-terminal[data-session-key="${key}"]`);
-  const type = async (key: string, line: string) => {
-    await session(key).click();
-    await pane(key).click();
-    await page.keyboard.type(line);
-    await page.keyboard.press('Enter');
-  };
+  const type = (key: string, line: string) => typeLine(page, key, line);
   const flyButton = page.locator('.sidebar .fly-button');
   const fly = page.getByRole('region', { name: 'Fly' });
   const detail = fly.getByRole('region', { name: 'Selected' });
@@ -401,7 +391,7 @@ test('activity: each Fly card action is a line, by key or click, with what main 
     await closeFly();
 
     // One line each in the day's file, in order, about Session 1.
-    await expect.poll(() => flyRows().length, { timeout: 5_000 }).toBe(3);
+    await poll(() => flyRows().length, 5_000).toBe(3);
     expect(flyRows().map((r) => [r['sessionName'], r['text']])).toEqual([
       ['Session 1', 'Open (by click) on a needs you card: the window showed the session'],
       ['Session 1', 'Allow (by key) on a needs you card: the hook answered'],
@@ -511,7 +501,7 @@ test("activity: the user's Deliver and Decline on a held message are Window line
     // T7-44: one Window line each in the day's file, about the sender, naming the pair, why, and the message.
     const why =
       'held by the loop guard: loop sender and Session 1 woke each other 3 times without you';
-    await expect.poll(() => answers().length, { timeout: 5_000 }).toBe(2);
+    await poll(() => answers().length, 5_000).toBe(2);
     expect(answers().map((r) => [r['action'], r['sessionName'], r['text']])).toEqual([
       [
         'decline',

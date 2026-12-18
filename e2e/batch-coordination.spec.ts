@@ -16,7 +16,7 @@ import { join } from 'node:path';
 
 import { expect, test, type ElectronApplication } from '@playwright/test';
 
-import { launchCanopy, SHORT_READS, soon, windowFrom } from './app';
+import { clickSoon, launchCanopy, poll, SHORT_READS, soon, typeLine, windowFrom } from './app';
 
 let workLink = '';
 let work = '';
@@ -169,13 +169,7 @@ test('a lead’s batch: one start, warnings to the editor alone, a train built o
   const session = (key: string) => page.locator(`.session[data-session-key="${key}"]`);
   const terminal = (key: string) =>
     page.locator(`.session-terminal[data-session-key="${key}"] .xterm-rows`);
-  const type = async (key: string, line: string) => {
-    // Its row first: only the selected session's terminal shows.
-    await session(key).click();
-    await page.locator(`.session-terminal[data-session-key="${key}"]`).click();
-    await page.keyboard.type(line);
-    await page.keyboard.press('Enter');
-  };
+  const type = (key: string, line: string) => typeLine(page, key, line);
   /** How many of Canopy's notices a session's terminal shows that start with `text`. */
   const notices = async (key: string, text: string) =>
     (await terminal(key).innerText()).split(`Message from @the-Canopy-app: ${text}`).length - 1;
@@ -194,7 +188,7 @@ test('a lead’s batch: one start, warnings to the editor alone, a train built o
   }));
   await type('s1', `api start_sessions ${JSON.stringify({ sessions: entries })}`);
   await soon(terminal('s1')).toContainText("api: waiting for the user's OK in Canopy");
-  await asks.getByRole('button', { name: 'Confirm' }).click();
+  await clickSoon(asks.getByRole('button', { name: 'Confirm' }));
   await soon(terminal('s2')).toContainText('cwd:', { timeout: 20_000 });
   await soon(terminal('s3')).toContainText('cwd:', { timeout: 20_000 });
   const folderOf = (branch: string): string => {
@@ -283,7 +277,7 @@ test('a lead’s batch: one start, warnings to the editor alone, a train built o
   // P12: a title row's menu gives the train's commit and order, and Hold; its order is the train's, so no Put ahead.
   const labels = await nextMenuLabels(app);
   await row(wtB).locator('.worktree-row').click({ button: 'right' });
-  await expect.poll(labels).toContain(`Train ${train.slice(0, 12)}: sprint-1.1-a → sprint-1.2-b`);
+  await poll(labels).toContain(`Train ${train.slice(0, 12)}: sprint-1.1-a → sprint-1.2-b`);
   expect(await labels()).toContain('Hold — out of the train until released');
   expect((await labels()).some((l) => l.startsWith('Put ahead'))).toBe(false);
   await type('s1', 'api train');

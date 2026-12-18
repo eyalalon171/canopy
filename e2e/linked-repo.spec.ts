@@ -22,7 +22,7 @@ import { join } from 'node:path';
 
 import { expect, test } from '@playwright/test';
 
-import { launchCanopy, ROOT } from './app';
+import { clickSoon, launchCanopy, ROOT, soon, typeLine } from './app';
 
 let workLink = '';
 let work = '';
@@ -101,24 +101,19 @@ test('a worktree an ask makes in a repo listed through a link shows once, with i
   const session = (key: string) => page.locator(`.session[data-session-key="${key}"]`);
   const terminal = (key: string) =>
     page.locator(`.session-terminal[data-session-key="${key}"] .xterm-rows`);
-  const type = async (key: string, line: string) => {
-    await session(key).click();
-    await page.locator(`.session-terminal[data-session-key="${key}"]`).click();
-    await page.keyboard.type(line);
-    await page.keyboard.press('Enter');
-  };
+  const type = (key: string, line: string) => typeLine(page, key, line);
   const asks = page.getByRole('region', { name: 'A session asks you' });
   const confirmed = async (line: string, title: string) => {
     await type('s1', line);
-    await expect(asks).toContainText(title);
-    await asks.getByRole('button', { name: 'Confirm' }).click();
-    await expect(asks).toHaveCount(0);
+    await soon(asks).toContainText(title);
+    await clickSoon(asks.getByRole('button', { name: 'Confirm' }));
+    await soon(asks).toHaveCount(0);
   };
   // The repo's own folder has a heading too once a worktree sits beside it: not counted.
   const rows = page.locator(`.repo[data-repo="${listed}"] .worktree:not(.own)`);
 
   await page.getByRole('button', { name: 'New session in lk-repo' }).click();
-  await expect(terminal('s1')).toContainText('fake agent ready');
+  await soon(terminal('s1')).toContainText('fake agent ready');
 
   // T5-92: a new worktree, made by the listed spelling. Its row is that spelling's, not gone, and holds its session;
   // git's spelling gets no second row once the worktrees are read again.
@@ -128,22 +123,22 @@ test('a worktree an ask makes in a repo listed through a link shows once, with i
     `api start_session ${JSON.stringify({ where: 'new_worktree', branch })}`,
     'Start a session in a new worktree of lk-repo',
   );
-  await expect(terminal('s2')).toContainText('fake agent ready');
+  await soon(terminal('s2')).toContainText('fake agent ready');
   const row = page.locator(`.worktree[data-worktree="${folder}"]`);
-  await expect(row.locator('.gone-chip')).toHaveCount(0);
-  await expect(row.locator('.session[data-session-key="s2"]')).toBeVisible();
-  await expect(row.locator('.worktree-new-session')).toBeVisible();
-  await expect(rows).toHaveCount(1);
+  await soon(row.locator('.gone-chip')).toHaveCount(0);
+  await soon(row.locator('.session[data-session-key="s2"]')).toBeVisible();
+  await soon(row.locator('.worktree-new-session')).toBeVisible();
+  await soon(rows).toHaveCount(1);
 
   // A second session asked into it by its branch, which git names by its real path: the same row.
   await confirmed(
     `api start_session ${JSON.stringify({ where: 'worktree', branch })}`,
     `Start a session in lk-repo’s worktree on ${branch}`,
   );
-  await expect(terminal('s3')).toContainText('fake agent ready');
-  await expect(row.locator('.session[data-session-key="s3"]')).toBeVisible();
-  await expect(rows).toHaveCount(1);
-  await expect(page.locator('.gone-chip')).toHaveCount(0);
+  await soon(terminal('s3')).toContainText('fake agent ready');
+  await soon(row.locator('.session[data-session-key="s3"]')).toBeVisible();
+  await soon(rows).toHaveCount(1);
+  await soon(page.locator('.gone-chip')).toHaveCount(0);
 
   // T5-89: merged (origin/main is its head) and clean, removed. Its sessions end first, and the group goes with their
   // cards, with no refresh of the window's own.
@@ -152,15 +147,15 @@ test('a worktree an ask makes in a repo listed through a link shows once, with i
     `api remove_worktree ${JSON.stringify({ branch })}`,
     `Remove lk-repo’s worktree on ${branch}`,
   );
-  await expect(terminal('s1')).toContainText(
+  await soon(terminal('s1')).toContainText(
     'Message from @the-Canopy-app: The user confirmed: the worktree',
   );
   expect(existsSync(join(work, `lk-repo-${branch}`))).toBe(false);
-  await expect(session('s2')).toHaveCount(0);
-  await expect(session('s3')).toHaveCount(0);
-  await expect(rows).toHaveCount(0);
-  await expect(page.locator('.gone-chip')).toHaveCount(0);
-  await expect(session('s1')).toBeVisible();
+  await soon(session('s2')).toHaveCount(0);
+  await soon(session('s3')).toHaveCount(0);
+  await soon(rows).toHaveCount(0);
+  await soon(page.locator('.gone-chip')).toHaveCount(0);
+  await soon(session('s1')).toBeVisible();
 
   await app.close();
 });
@@ -208,7 +203,7 @@ test('Plans’ Start and New session on an existing worktree start in its row, i
     page.locator(`.session-terminal[data-session-key="${key}"] .xterm-rows`);
   const rows = page.locator(`.repo[data-repo="${listed}"] .worktree:not(.own)`);
   const row = page.locator(`.worktree[data-worktree="${folder}"]`);
-  await expect(rows).toHaveCount(1);
+  await soon(rows).toHaveCount(1);
 
   // Plans' *Start* on the task: its branch is checked out already, so it starts in that worktree, in its row.
   const plans = page.getByRole('region', { name: 'Plans' });
@@ -216,23 +211,23 @@ test('Plans’ Start and New session on an existing worktree start in its row, i
   const task = plans.locator('tr[data-task="T2-16"]');
   await task.hover();
   await task.getByRole('button', { name: 'Start T2-16' }).click();
-  await expect(terminal('s1')).toContainText('> Work on T2-16 (its row in docs/roadmap.md)');
-  await expect(row.locator('.session[data-session-key="s1"]')).toBeVisible();
-  await expect(rows).toHaveCount(1);
-  await expect(page.locator('.gone-chip')).toHaveCount(0);
+  await soon(terminal('s1')).toContainText('> Work on T2-16 (its row in docs/roadmap.md)');
+  await soon(row.locator('.session[data-session-key="s1"]')).toBeVisible();
+  await soon(rows).toHaveCount(1);
+  await soon(page.locator('.gone-chip')).toHaveCount(0);
 
   // *New session*'s existing worktree: the dialog sees the session running there, and the new one joins the row.
   const dialog = page.getByRole('dialog', { name: 'New session in lx-repo' });
   await page.getByRole('button', { name: 'New session in lx-repo' }).click();
   await dialog.getByRole('radio', { name: /Existing worktree/ }).check();
   const choice = dialog.getByRole('radio', { name: /^lx-repo-t2-16 / });
-  await expect(choice).toHaveAccessibleName(/a session runs here$/);
+  await soon(choice).toHaveAccessibleName(/a session runs here$/);
   await choice.check();
   await dialog.getByRole('button', { name: 'Start' }).click();
-  await expect(terminal('s2')).toContainText('fake agent ready');
-  await expect(row.locator('.session[data-session-key="s2"]')).toBeVisible();
-  await expect(rows).toHaveCount(1);
-  await expect(page.locator('.gone-chip')).toHaveCount(0);
+  await soon(terminal('s2')).toContainText('fake agent ready');
+  await soon(row.locator('.session[data-session-key="s2"]')).toBeVisible();
+  await soon(rows).toHaveCount(1);
+  await soon(page.locator('.gone-chip')).toHaveCount(0);
 
   await app.close();
 });

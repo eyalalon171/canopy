@@ -12,7 +12,7 @@ import { join } from 'node:path';
 
 import { expect, test } from '@playwright/test';
 
-import { FAKE_AGENT, launchCanopy, PACKAGED, ROOT } from './app';
+import { FAKE_AGENT, launchCanopy, PACKAGED, ROOT, soon } from './app';
 
 let work = '';
 
@@ -96,20 +96,20 @@ test('first run: an empty data folder shows the checks passing, and goes once a 
   try {
     const pane = page.getByRole('region', { name: 'Before you start' });
     const row = (id: string) => pane.locator(`.first-run-check[data-check="${id}"]`);
-    for (const id of ['agent', 'signIn', 'git', 'gh']) await expect(row(id)).toHaveClass(/\bok\b/);
-    await expect(row('agent')).toContainText('2.1.337 (Claude Code)');
-    await expect(row('signIn')).toContainText('Signed in.');
-    await expect(row('gh')).toContainText('(optional)');
-    await expect(pane).toContainText('All set.');
+    for (const id of ['agent', 'signIn', 'git', 'gh']) await soon(row(id)).toHaveClass(/\bok\b/);
+    await soon(row('agent')).toContainText('2.1.337 (Claude Code)');
+    await soon(row('signIn')).toContainText('Signed in.');
+    await soon(row('gh')).toContainText('(optional)');
+    await soon(pane).toContainText('All set.');
     // A way to the guide (P2); not clicked, as it opens the machine's browser.
-    await expect(pane.getByRole('button', { name: 'User guide' })).toBeVisible();
-    await expect(pane.getByRole('button', { name: /^Copy/ })).toHaveCount(0);
+    await soon(pane.getByRole('button', { name: 'User guide' })).toBeVisible();
+    await soon(pane.getByRole('button', { name: /^Copy/ })).toHaveCount(0);
 
     // A repo listed: the checks give way to what's next (P2's hint), and don't run again on their own.
     await page.getByRole('button', { name: 'Add repository…' }).click();
-    await expect(page.locator('.repo-name')).toHaveText(['first-repo']);
-    await expect(pane).toHaveCount(0);
-    await expect(page.locator('.pane-empty .empty')).toHaveText(
+    await soon(page.locator('.repo-name')).toHaveText(['first-repo']);
+    await soon(pane).toHaveCount(0);
+    await soon(page.locator('.pane-empty .empty')).toHaveText(
       'Click + beside a repository to start a Claude session in it.',
     );
   } finally {
@@ -140,16 +140,16 @@ test('first run: without claude on the PATH, says so with its fix, and Check aga
     });
     const pane = page.getByRole('region', { name: 'Before you start' });
     const row = (id: string) => pane.locator(`.first-run-check[data-check="${id}"]`);
-    await expect(row('agent')).toHaveClass(/\bfailed\b/);
-    await expect(row('agent')).toContainText("claude wasn't found on your PATH.");
-    await expect(row('agent').locator('code')).toHaveText(
+    await soon(row('agent')).toHaveClass(/\bfailed\b/);
+    await soon(row('agent')).toContainText("claude wasn't found on your PATH.");
+    await soon(row('agent').locator('code')).toHaveText(
       'curl -fsSL https://claude.ai/install.sh | bash',
     );
-    await expect(row('signIn')).toHaveClass(/\bunknown\b/);
-    await expect(pane).not.toContainText('All set.');
+    await soon(row('signIn')).toHaveClass(/\bunknown\b/);
+    await soon(pane).not.toContainText('All set.');
 
     await row('agent').getByRole('button', { name: /^Copy/ }).click();
-    await expect(row('agent').getByRole('button', { name: /^Copy/ })).toHaveText('Copied');
+    await soon(row('agent').getByRole('button', { name: /^Copy/ })).toHaveText('Copied');
     expect(
       await app.evaluate(() => (globalThis as unknown as { __copied: string[] }).__copied),
     ).toEqual(['curl -fsSL https://claude.ai/install.sh | bash']);
@@ -157,9 +157,9 @@ test('first run: without claude on the PATH, says so with its fix, and Check aga
     // Installed now: *Check again* finds it, and it's signed in.
     symlinkSync(join(FAKE_AGENT, 'claude'), join(bin, 'claude'));
     await pane.getByRole('button', { name: 'Check again' }).click();
-    await expect(row('agent')).toHaveClass(/\bok\b/);
-    await expect(row('signIn')).toHaveClass(/\bok\b/);
-    await expect(row('agent').getByRole('button', { name: /^Copy/ })).toHaveCount(0);
+    await soon(row('agent')).toHaveClass(/\bok\b/);
+    await soon(row('signIn')).toHaveClass(/\bok\b/);
+    await soon(row('agent').getByRole('button', { name: /^Copy/ })).toHaveCount(0);
   } finally {
     await app.close();
   }

@@ -18,9 +18,18 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { expect, test, type Page } from '@playwright/test';
+import { test, type Page } from '@playwright/test';
 
-import { expectCardLabel, launchCanopy, PAST_TWO_READS_MS, ROOT, SHORT_READS } from './app';
+import {
+  expectCardLabel,
+  launchCanopy,
+  PAST_TWO_READS_MS,
+  poll,
+  ROOT,
+  SHORT_READS,
+  soon,
+  typeLine,
+} from './app';
 
 let workLink = '';
 let work = '';
@@ -116,10 +125,10 @@ test('a worktree added at once gets a row and no session; one started from its r
     // A session of the user's own, in the repo's folder, selected.
     await page.getByRole('button', { name: 'New session in names' }).click();
     const own = page.locator('.session[data-session-key="s1"]');
-    await expect(own).toHaveClass(/selected/);
+    await soon(own).toHaveClass(/selected/);
 
     // The worktree there at launch is added at once, but gets no session.
-    await expect(page.getByText('task-t1-3-before').first()).toBeVisible({ timeout: 15_000 });
+    await soon(page.getByText('task-t1-3-before').first()).toBeVisible({ timeout: 15_000 });
 
     // A read before it, so the next one sees it as new (5.14's sessions came only from a second read).
     await refocus(page);
@@ -129,21 +138,21 @@ test('a worktree added at once gets a row and no session; one started from its r
     const t16 = join(work, 'names-t1-6');
     git(repo, 'worktree', 'add', '-q', '-b', 'task-t1-6-esc-early', t16);
     await refocus(page);
-    await expect(page.getByText('task-t1-6-esc-early').first()).toBeVisible({ timeout: 15_000 });
+    await soon(page.getByText('task-t1-6-esc-early').first()).toBeVisible({ timeout: 15_000 });
     // A window that must pass (sprint 4.4, P8): two of main's reads, shortened, in either of which 5.14's would have
     // started one.
     await page.waitForTimeout(PAST_TWO_READS_MS);
-    await expect(cards).toHaveCount(1);
-    await expect(own).toHaveClass(/selected/);
+    await soon(cards).toHaveCount(1);
+    await soon(own).toHaveClass(/selected/);
 
     // The user starts one from its row: named after its task (5.14, P2).
     await page.getByRole('button', { name: 'Start a session in task-t1-6-esc-early' }).click();
     const named = cards.filter({ hasText: 'names-T1-6' });
-    await expect(named).toHaveCount(1, { timeout: 10_000 });
-    await expect(cards).toHaveCount(2);
+    await soon(named).toHaveCount(1, { timeout: 10_000 });
+    await soon(cards).toHaveCount(2);
     const terminal = await terminalOf(named);
-    await expect(terminal).toContainText('name: names-T1-6');
-    await expect(named.locator('.session-label')).toHaveText('names-T1-6');
+    await soon(terminal).toContainText('name: names-T1-6');
+    await soon(named.locator('.session-label')).toHaveText('names-T1-6');
 
     // Settings has no *Start a session in a new worktree* any more (P6).
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
@@ -152,8 +161,8 @@ test('a worktree added at once gets a row and no session; one started from its r
       .getByRole('navigation', { name: 'Settings pages' })
       .getByRole('button', { name: 'names', exact: true })
       .click();
-    await expect(settings.getByLabel('Worktrees made outside Canopy')).toBeVisible();
-    await expect(
+    await soon(settings.getByLabel('Worktrees made outside Canopy')).toBeVisible();
+    await soon(
       settings.getByRole('checkbox', { name: 'Start a session in a new worktree' }),
     ).toHaveCount(0);
     await page.getByRole('button', { name: 'Close Settings' }).click();
@@ -178,26 +187,22 @@ test("a session's first input from a subagent's hand-back keeps Session N; the u
   try {
     const session = page.locator('.session[data-session-key="s1"]');
     const terminal = page.locator('.session-terminal[data-session-key="s1"] .xterm-rows');
-    const type = async (line: string) => {
-      await page.locator('.session-terminal[data-session-key="s1"]').click();
-      await page.keyboard.type(line);
-      await page.keyboard.press('Enter');
-    };
+    const type = (line: string) => typeLine(page, 's1', line);
     await page.getByRole('button', { name: 'Add repository…' }).click();
     await page.getByRole('button', { name: 'New session in labels' }).click();
-    await expect(terminal).toContainText('fake agent ready');
+    await soon(terminal).toContainText('fake agent ready');
 
     // A subagent's report wakes it as a prompt (auto mode, sprint 5.14 P1): a turn, and no label.
     await type('handback');
-    await expect(session).toHaveAttribute('data-light', 'working');
-    await expect(session).not.toHaveAttribute('data-light', 'working');
-    await expect(session.locator('.session-label')).toHaveText('Session 1');
-    await expect(session.locator('.session-select')).not.toHaveAttribute('title', /agent-message/);
+    await soon(session).toHaveAttribute('data-light', 'working');
+    await soon(session).not.toHaveAttribute('data-light', 'working');
+    await soon(session.locator('.session-label')).toHaveText('Session 1');
+    await soon(session.locator('.session-select')).not.toHaveAttribute('title', /agent-message/);
 
     // The user's own first prompt labels it, on the card's tooltip; the card keeps Session 1 (T5-23).
     await type('prompt fix the scroll');
     await expectCardLabel(session, 'fix the scroll');
-    await expect(session.locator('.session-label')).toHaveText('Session 1');
+    await soon(session.locator('.session-label')).toHaveText('Session 1');
   } finally {
     await app.close();
   }
@@ -225,29 +230,29 @@ test("a found worktree's Add gives it a row and no session; one started there is
     await page.getByRole('button', { name: 'Add fix/scroll' }).click();
     // The user's Add: a row, and no session.
     const start = page.getByRole('button', { name: 'Start a session in fix/scroll' });
-    await expect(start).toBeVisible();
+    await soon(start).toBeVisible();
     // A window that must pass (sprint 4.4, P8): two of main's reads, shortened; still no session.
     await page.waitForTimeout(PAST_TWO_READS_MS);
-    await expect(page.locator('.session')).toHaveCount(0);
+    await soon(page.locator('.session')).toHaveCount(0);
     // A session started from the row: selected, named `<repo>-<branch>` with `/` made `-`, and nothing typed.
     await start.click();
     const card = page.locator('.session', { hasText: 'found-fix-scroll' });
-    await expect(card).toHaveCount(1, { timeout: 10_000 });
-    await expect(card).toHaveClass(/selected/);
+    await soon(card).toHaveCount(1, { timeout: 10_000 });
+    await soon(card).toHaveClass(/selected/);
     const key = (await card.getAttribute('data-session-key')) ?? '';
     const terminal = page.locator(`.session-terminal[data-session-key="${key}"] .xterm-rows`);
-    await expect(terminal).toContainText('name: found-fix-scroll');
-    await expect(terminal).toContainText('fake agent ready');
-    await expect(page.locator('.session')).toHaveCount(1);
+    await soon(terminal).toContainText('name: found-fix-scroll');
+    await soon(terminal).toContainText('fake agent ready');
+    await soon(page.locator('.session')).toHaveCount(1);
     // T5-19: a second session in the same worktree gets a name no running session in the repo has.
     await page.getByRole('button', { name: 'Start a session in fix/scroll' }).click();
     const second = page.locator('.session', { hasText: 'found-fix-scroll-2' });
-    await expect(second).toHaveCount(1, { timeout: 10_000 });
+    await soon(second).toHaveCount(1, { timeout: 10_000 });
     const secondKey = (await second.getAttribute('data-session-key')) ?? '';
-    await expect(
+    await soon(
       page.locator(`.session-terminal[data-session-key="${secondKey}"] .xterm-rows`),
     ).toContainText('name: found-fix-scroll-2');
-    await expect(page.locator('.session')).toHaveCount(2);
+    await soon(page.locator('.session')).toHaveCount(2);
   } finally {
     await app.close();
   }
@@ -270,17 +275,17 @@ test('a reopened session whose name a running one took meanwhile is given a free
     // Sprint 5.22 (P5): the row's start, as *Add* gives a found worktree no session.
     await first.page.getByRole('button', { name: 'Start a session in fix/scroll' }).click();
     const card = first.page.locator('.session', { hasText: 'again-fix-scroll' });
-    await expect(card).toHaveCount(1, { timeout: 10_000 });
+    await soon(card).toHaveCount(1, { timeout: 10_000 });
     const savedId = (await card.getAttribute('data-session-key')) ?? '';
     // A conversation to reopen: it's saved once it has had a prompt.
     const terminal = first.page.locator(`.session-terminal[data-session-key="${savedId}"]`);
-    await expect(terminal.locator('.xterm-rows')).toContainText('fake agent ready');
+    await soon(terminal.locator('.xterm-rows')).toContainText('fake agent ready');
     for (const line of ['work', 'done']) {
       await terminal.click();
       await first.page.keyboard.type(line);
       await first.page.keyboard.press('Enter');
     }
-    await expect(card).toHaveAttribute('data-light', 'seen');
+    await soon(card).toHaveAttribute('data-light', 'seen');
   } finally {
     await first.app.close();
   }
@@ -288,32 +293,30 @@ test('a reopened session whose name a running one took meanwhile is given a free
   const { app, page } = await launchCanopy({ data, pick: repo, claudeConfigDir });
   try {
     const closed = page.locator('.session[data-light="closed"]');
-    await expect(closed).toHaveCount(1);
+    await soon(closed).toHaveCount(1);
     // Meanwhile another session in the worktree takes the name, free while the first is closed.
     await page.getByRole('button', { name: 'Start a session in fix/scroll' }).click();
     const other = page.locator('.session:not([data-light="closed"])');
-    await expect(other).toHaveCount(1, { timeout: 10_000 });
+    await soon(other).toHaveCount(1, { timeout: 10_000 });
     const otherKey = (await other.getAttribute('data-session-key')) ?? '';
-    await expect(
+    await soon(
       page.locator(`.session-terminal[data-session-key="${otherKey}"] .xterm-rows`),
     ).toContainText('name: again-fix-scroll');
     // The first reopens under its own id with the next free name, `-n`, the sidebar and sessions.json alike.
     await closed.locator('.session-select').click();
     await page.locator('.closed-note').getByRole('button', { name: 'Reopen' }).click();
     const reopened = page.locator('.session', { hasText: 'again-fix-scroll-2' });
-    await expect(reopened).toHaveCount(1, { timeout: 10_000 });
+    await soon(reopened).toHaveCount(1, { timeout: 10_000 });
     const key = (await reopened.getAttribute('data-session-key')) ?? '';
     const rows = page.locator(`.session-terminal[data-session-key="${key}"] .xterm-rows`);
-    await expect(rows).toContainText('fake agent resumed');
-    await expect(rows).toContainText('name: again-fix-scroll-2');
-    await expect
-      .poll(() => {
-        const file = JSON.parse(readFileSync(join(data, 'sessions.json'), 'utf8')) as {
-          sessions: { id: string; name?: string }[];
-        };
-        return file.sessions.find((s) => s.name?.startsWith('again-fix-scroll') === true)?.name;
-      })
-      .toBe('again-fix-scroll-2');
+    await soon(rows).toContainText('fake agent resumed');
+    await soon(rows).toContainText('name: again-fix-scroll-2');
+    await poll(() => {
+      const file = JSON.parse(readFileSync(join(data, 'sessions.json'), 'utf8')) as {
+        sessions: { id: string; name?: string }[];
+      };
+      return file.sessions.find((s) => s.name?.startsWith('again-fix-scroll') === true)?.name;
+    }).toBe('again-fix-scroll-2');
   } finally {
     await app.close();
   }

@@ -24,7 +24,7 @@ import { basename, join } from 'node:path';
 
 import { expect, test } from '@playwright/test';
 
-import { expectCardLabel, launchCanopy, ROOT, soon, typeLine } from './app';
+import { clickSoon, expectCardLabel, launchCanopy, poll, ROOT, soon, typeLine } from './app';
 
 let workLink = '';
 let work = '';
@@ -101,13 +101,7 @@ async function launchOn(name: string, plan = false) {
   const session = (key: string) => page.locator(`.session[data-session-key="${key}"]`);
   const terminal = (key: string) =>
     page.locator(`.session-terminal[data-session-key="${key}"] .xterm-rows`);
-  const type = async (key: string, line: string) => {
-    // Its row first: only the selected session's terminal shows.
-    await session(key).click();
-    await page.locator(`.session-terminal[data-session-key="${key}"]`).click();
-    await page.keyboard.type(line);
-    await page.keyboard.press('Enter');
-  };
+  const type = (key: string, line: string) => typeLine(page, key, line);
   const asks = page.getByRole('region', { name: 'A session asks you' });
   return { repo, data, app, page, session, terminal, type, asks };
 }
@@ -123,15 +117,15 @@ test('start_session: nothing until Confirm, nothing left by Decline, a session t
 
   // A session in the repo's folder, which asks.
   await page.getByRole('button', { name: 'New session in act-repo' }).click();
-  await expect(terminal('s1')).toContainText('fake agent ready');
+  await soon(terminal('s1')).toContainText('fake agent ready');
 
   // Its --settings allows the read tools and leaves the tools that act to the window's Confirm.
   await type('s1', 'allowed');
-  await expect(terminal('s1')).toContainText('mcp__canopy__sessions');
-  await expect(terminal('s1')).toContainText('allowed:');
+  await soon(terminal('s1')).toContainText('mcp__canopy__sessions');
+  await soon(terminal('s1')).toContainText('allowed:');
   // show and rename_session need no confirm (P5): allowed, so they run with no prompt.
-  await expect(terminal('s1')).toContainText('mcp__canopy__show');
-  await expect(terminal('s1')).toContainText('mcp__canopy__rename_session');
+  await soon(terminal('s1')).toContainText('mcp__canopy__show');
+  await soon(terminal('s1')).toContainText('mcp__canopy__rename_session');
   // Sprint 5.17: a batch waits for the Confirm too.
   for (const tool of [
     'start_session',
@@ -141,18 +135,18 @@ test('start_session: nothing until Confirm, nothing left by Decline, a session t
     'remove_worktrees',
     'end_sessions',
   ])
-    await expect(terminal('s1')).not.toContainText(`mcp__canopy__${tool}`);
+    await soon(terminal('s1')).not.toContainText(`mcp__canopy__${tool}`);
 
   // A refused ask makes nothing to confirm.
   await type('s1', 'api start_session {"where":"worktree","branch":"nope"}');
-  await expect(terminal('s1')).toContainText(
+  await soon(terminal('s1')).toContainText(
     'api error: No worktree of this repo has nope checked out.',
   );
-  await expect(asks).toHaveCount(0);
+  await soon(asks).toHaveCount(0);
   // Sprint 5.21 (P6a): a first command of one bare word, which `claude` could run as a command of its own.
   await type('s1', 'api start_session {"where":"folder","prompt":"update"}');
-  await expect(terminal('s1')).toContainText('api error: The prompt is one word');
-  await expect(asks).toHaveCount(0);
+  await soon(terminal('s1')).toContainText('api error: The prompt is one word');
+  await soon(asks).toHaveCount(0);
 
   // An ask waits under the asking session's Claude tab (sprint 5.25), saying exactly what will happen; the tool has answered, and nothing exists yet.
   // The fake takes `prompt <text>` as a turn, labelled with the text.
@@ -162,48 +156,48 @@ test('start_session: nothing until Confirm, nothing left by Decline, a session t
     prompt: 'prompt fix the asked thing',
   });
   await type('s1', `api start_session ${ask}`);
-  await expect(terminal('s1')).toContainText(
+  await soon(terminal('s1')).toContainText(
     "api: waiting for the user's OK in Canopy: Start a session in a new worktree of act-repo",
   );
-  await expect(asks).toContainText('Start a session in a new worktree of act-repo');
-  await expect(asks).toContainText(`New branch ${branch}, from main`);
+  await soon(asks).toContainText('Start a session in a new worktree of act-repo');
+  await soon(asks).toContainText(`New branch ${branch}, from main`);
   // Sprint 5.25: the folder by its name, never its path (P3); the first command whole, in its own box (P4).
-  await expect(asks).toContainText(`Folder: ${basename(folder)}, in`);
-  await expect(asks).not.toContainText(folder);
-  await expect(asks.locator('.first-command-text')).toHaveText('prompt fix the asked thing');
+  await soon(asks).toContainText(`Folder: ${basename(folder)}, in`);
+  await soon(asks).not.toContainText(folder);
+  await soon(asks.locator('.first-command-text')).toHaveText('prompt fix the asked thing');
   nothingMade();
-  await expect(session('s2')).toHaveCount(0);
+  await soon(session('s2')).toHaveCount(0);
 
   // Decline: the ask goes, nothing is made, and the asking session is told.
-  await asks.getByRole('button', { name: 'Decline' }).click();
-  await expect(asks).toHaveCount(0);
-  await expect(terminal('s1')).toContainText('Message from @the-Canopy-app: The user declined');
+  await clickSoon(asks.getByRole('button', { name: 'Decline' }));
+  await soon(asks).toHaveCount(0);
+  await soon(terminal('s1')).toContainText('Message from @the-Canopy-app: The user declined');
   nothingMade();
-  await expect(session('s2')).toHaveCount(0);
+  await soon(session('s2')).toHaveCount(0);
 
   // Asked again and confirmed: the worktree on its new branch, a session there whose first command is Claude's own
   // prompt argument: its turn starts with no key typed or pressed (sprint 5.17, P4; sprint 5.21, P1).
   await type('s1', `api start_session ${ask}`);
-  await expect(asks).toContainText('Start a session in a new worktree of act-repo');
-  await asks.getByRole('button', { name: 'Confirm' }).click();
-  await expect(asks).toHaveCount(0);
-  await expect(session('s2')).toBeVisible();
-  await expect(terminal('s2')).toContainText('prompt argument: prompt fix the asked thing', {
+  await soon(asks).toContainText('Start a session in a new worktree of act-repo');
+  await clickSoon(asks.getByRole('button', { name: 'Confirm' }));
+  await soon(asks).toHaveCount(0);
+  await soon(session('s2')).toBeVisible();
+  await soon(terminal('s2')).toContainText('prompt argument: prompt fix the asked thing', {
     timeout: 10_000,
   });
-  await expect(terminal('s2')).not.toContainText('> prompt fix the asked thing');
+  await soon(terminal('s2')).not.toContainText('> prompt fix the asked thing');
   expect(git(repo, 'branch', '--list', '--format=%(refname:short)', branch).trim()).toBe(branch);
   expect(git(folder, 'rev-parse', '--abbrev-ref', 'HEAD').trim()).toBe(branch);
-  await expect(session('s2')).toHaveAttribute('data-light', 'working');
+  await soon(session('s2')).toHaveAttribute('data-light', 'working');
   // Sent, so the user's prompt labels it; it's named after its branch (sprint 5.14, P2).
-  await expect(session('s2').locator('.session-select')).toHaveAttribute(
+  await soon(session('s2').locator('.session-select')).toHaveAttribute(
     'title',
     /fix the asked thing/,
   );
   // The other session runs on the new branch.
   await type('s1', 'api sessions');
-  await expect(terminal('s1')).toContainText(`api: other repo=act-repo branch=${branch}`);
-  await expect(terminal('s1')).toContainText(
+  await soon(terminal('s1')).toContainText(`api: other repo=act-repo branch=${branch}`);
+  await soon(terminal('s1')).toContainText(
     'Message from @the-Canopy-app: The user confirmed a session in a new worktree',
   );
 
@@ -219,7 +213,7 @@ test('remove_worktree refuses a dirty worktree, ends its sessions before checkin
   const confirmed = async (line: string, title: string) => {
     await type('s1', line);
     await soon(asks).toContainText(title);
-    await asks.getByRole('button', { name: 'Confirm' }).click();
+    await clickSoon(asks.getByRole('button', { name: 'Confirm' }));
     await soon(asks).toHaveCount(0);
   };
 
@@ -253,7 +247,7 @@ test('remove_worktree refuses a dirty worktree, ends its sessions before checkin
   );
   await soon(asks).toContainText('Its shells end with it.');
   await soon(session('s2')).not.toHaveAttribute('data-light', 'exited');
-  await asks.getByRole('button', { name: 'Confirm' }).click();
+  await clickSoon(asks.getByRole('button', { name: 'Confirm' }));
   await soon(session('s2')).toHaveAttribute('data-light', 'exited');
   await soon(terminal('s1')).toContainText(
     'Message from @the-Canopy-app: The user confirmed: Session 2 is ended.',
@@ -309,7 +303,7 @@ test('remove_worktree refuses a dirty worktree, ends its sessions before checkin
   // A file written there while the ask waited: on Confirm the session there ends first, then the check runs again and
   // refuses, with the reason; the session stays ended and the folder stays (T5-61).
   writeFileSync(join(folder, 'late.txt'), 'written while the ask waited\n');
-  await asks.getByRole('button', { name: 'Confirm' }).click();
+  await clickSoon(asks.getByRole('button', { name: 'Confirm' }));
   await soon(asks).toHaveCount(0);
   await soon(session('s3')).toHaveAttribute('data-light', 'exited');
   await soon(terminal('s1')).toContainText('but it failed: The worktree on task-t8-done has');
@@ -334,13 +328,13 @@ test('remove_worktree refuses a dirty worktree, ends its sessions before checkin
   await onOrigin.check();
   expect(git(origin, 'branch', '--list', '--format=%(refname:short)', branch).trim()).toBe(branch);
   expect(existsSync(folder)).toBe(true);
-  await asks.getByRole('button', { name: 'Confirm' }).click();
+  await clickSoon(asks.getByRole('button', { name: 'Confirm' }));
   await soon(asks).toHaveCount(0);
   await soon(terminal('s1')).toContainText(
     'Message from @the-Canopy-app: The user confirmed: the worktree',
   );
   await soon(terminal('s1')).toContainText('Its copy on origin is deleted.');
-  await expect.poll(() => existsSync(folder)).toBe(false);
+  await poll(() => existsSync(folder)).toBe(false);
   expect(git(repo, 'branch', '--list', '--format=%(refname:short)', branch).trim()).toBe(branch);
   expect(git(origin, 'branch', '--list', branch).trim()).toBe('');
   expect(readFileSync(join(repo, '.claude', 'settings.local.json'), 'utf8')).toBe('{}\n');
@@ -362,7 +356,7 @@ test('show offers a file, a diff and a plan row, each opened only on a click; re
   writeFileSync(join(work, 'outside.ts'), 'x\n');
 
   await page.getByRole('button', { name: 'New session in show-repo' }).click();
-  await expect(terminal('s1')).toContainText('fake agent ready');
+  await soon(terminal('s1')).toContainText('fake agent ready');
   // A prompt labels it, and saves it, so it can be reopened.
   await type('s1', 'prompt review the docs');
   await expectCardLabel(session('s1'), 'review the docs');
@@ -371,75 +365,73 @@ test('show offers a file, a diff and a plan row, each opened only on a click; re
 
   // Refused, with the reason: a path out of the folder, a file with no changes, an item the plan hasn't.
   await type('s1', 'api show {"note":"x","file":"../outside.ts"}');
-  await expect(terminal('s1')).toContainText(
+  await soon(terminal('s1')).toContainText(
     "api error: ../outside.ts isn't a path inside your folder",
   );
   await type('s1', 'api show {"note":"x","diff":"src/app.ts"}');
-  await expect(terminal('s1')).toContainText('api error: src/app.ts has no uncommitted changes');
+  await soon(terminal('s1')).toContainText('api error: src/app.ts has no uncommitted changes');
   await type('s1', 'api show {"note":"x","plan":"9.9"}');
-  await expect(terminal('s1')).toContainText(
-    "api error: Your repo's plan has no sprint or task 9.9",
-  );
+  await soon(terminal('s1')).toContainText("api error: Your repo's plan has no sprint or task 9.9");
 
   // Three links, in the session's Messages tab; nothing opens until a click.
   await type('s1', 'api show {"note":"The value to change","file":"src/app.ts","line":20}');
   await type('s1', 'api show {"note":"The README edit","diff":"README.md"}');
   await type('s1', 'api show {"note":"Next up","plan":"1.3"}');
-  await expect(terminal('s1')).toContainText('in your Messages tab in Canopy');
-  await expect(page.getByRole('tab', { name: /Claude/ })).toHaveAttribute('aria-selected', 'true');
+  await soon(terminal('s1')).toContainText('in your Messages tab in Canopy');
+  await soon(page.getByRole('tab', { name: /Claude/ })).toHaveAttribute('aria-selected', 'true');
   await messagesTab.click();
   const row = (text: string) => log.locator('.message-row', { hasText: text });
-  await expect(row('The value to change')).toContainText('to You');
+  await soon(row('The value to change')).toContainText('to You');
 
   await row('The value to change')
     .getByRole('button', { name: 'Open src/app.ts:20 in Files' })
     .click();
-  await expect(page.getByRole('tab', { name: /Files/ })).toHaveAttribute('aria-selected', 'true');
+  await soon(page.getByRole('tab', { name: /Files/ })).toHaveAttribute('aria-selected', 'true');
   const editor = page.locator('.code-view[data-loaded="true"]');
-  await expect(editor.locator('.view-lines')).toContainText(/const\s+v20\s+=\s+20;/);
-  await expect(editor.locator('.active-line-number')).toHaveText('20');
+  await soon(editor.locator('.view-lines')).toContainText(/const\s+v20\s+=\s+20;/);
+  await soon(editor.locator('.active-line-number')).toHaveText('20');
 
   await messagesTab.click();
   await row('The README edit')
     .getByRole('button', { name: 'Open the diff of README.md in Changes' })
     .click();
-  await expect(page.getByRole('tab', { name: /Changes/ })).toHaveAttribute('aria-selected', 'true');
-  await expect(page.locator('.diff-path')).toContainText('README.md');
+  await soon(page.getByRole('tab', { name: /Changes/ })).toHaveAttribute('aria-selected', 'true');
+  await soon(page.locator('.diff-path')).toContainText('README.md');
 
   await messagesTab.click();
   await row('Next up').getByRole('button', { name: 'Open 1.3 in Plans' }).click();
   const plans = page.getByRole('region', { name: 'Plans' });
-  await expect(plans).toBeVisible();
-  await expect(plans.locator('tr[data-sprint="1.3"]')).toHaveClass(/plans-focus/);
+  await soon(plans).toBeVisible();
+  await soon(plans.locator('tr[data-sprint="1.3"]')).toHaveClass(/plans-focus/);
   await plans.getByRole('button', { name: 'Close plans' }).click();
 
   // rename_session: refused for a name Canopy uses, then taken: the card, the sessions tool and the tooltip's label.
   await type('s1', 'api rename_session {"name":"Session 4"}');
-  await expect(terminal('s1')).toContainText('api error: Session 4 is a name Canopy uses itself.');
+  await soon(terminal('s1')).toContainText('api error: Session 4 is a name Canopy uses itself.');
   await type('s1', 'api rename_session {"name":"docs review"}');
-  await expect(session('s1').locator('.session-label')).toHaveText('docs review');
-  await expect(session('s1').locator('.session-select')).toHaveAttribute(
+  await soon(session('s1').locator('.session-label')).toHaveText('docs review');
+  await soon(session('s1').locator('.session-select')).toHaveAttribute(
     'title',
     /\nreview the docs\n/,
   );
   await type('s1', 'api sessions');
-  await expect(terminal('s1')).toContainText(
+  await soon(terminal('s1')).toContainText(
     /api: you repo=show-repo branch=main light=\w+ name=docs review/,
   );
   await messagesTab.click();
-  await expect(page.getByRole('region', { name: 'Messages of docs review' })).toBeVisible();
+  await soon(page.getByRole('region', { name: 'Messages of docs review' })).toBeVisible();
 
   // Stopped and reopened: Claude Code is given the name with -n.
   await app.evaluate(() => {
     (globalThis as unknown as { __answers: number[] }).__answers.push(0);
   });
   await session('s1').getByRole('button', { name: 'Stop' }).click();
-  await expect(session('s1')).toHaveAttribute('data-light', 'exited');
+  await soon(session('s1')).toHaveAttribute('data-light', 'exited');
   await session('s1').getByRole('button', { name: 'Reopen' }).click();
   const again = page.locator('.session', { hasText: 'docs review' });
-  await expect(again).not.toHaveAttribute('data-light', 'exited');
+  await soon(again).not.toHaveAttribute('data-light', 'exited');
   const key = (await again.getAttribute('data-session-key')) ?? '';
-  await expect(terminal(key)).toContainText('name: docs review');
+  await soon(terminal(key)).toContainText('name: docs review');
 
   await app.close();
 });

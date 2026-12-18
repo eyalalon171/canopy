@@ -10,7 +10,7 @@ import { join } from 'node:path';
 
 import { expect, test, type Page } from '@playwright/test';
 
-import { launchCanopy } from './app';
+import { launchCanopy, poll, soon } from './app';
 
 let work = '';
 
@@ -31,7 +31,7 @@ async function openLongFile(page: Page) {
     .getByRole('treeitem', { name: /^long\.txt/ })
     .click();
   const lines = page.locator('.code-view[data-loaded="true"] .view-lines');
-  await expect(lines).toContainText('word0');
+  await soon(lines).toContainText('word0');
   return lines.locator('.view-line');
 }
 
@@ -50,14 +50,11 @@ test('files: long lines wrap when the setting is on, at once and after a restart
   const { page } = first;
   await page.getByRole('button', { name: 'Add repository…' }).click();
   await page.getByRole('button', { name: 'New session' }).click();
-  await expect(page.locator('.session[data-session-key="s1"]')).toHaveAttribute(
-    'data-light',
-    'idle',
-  );
+  await soon(page.locator('.session[data-session-key="s1"]')).toHaveAttribute('data-light', 'idle');
 
   // Off by default: the long line is one line, cut at the editor's edge.
   const lines = await openLongFile(page);
-  await expect(lines).toHaveCount(3);
+  await soon(lines).toHaveCount(3);
 
   // Turned on in Settings: the open editor wraps it over several lines, and the file says so.
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
@@ -67,12 +64,12 @@ test('files: long lines wrap when the setting is on, at once and after a restart
     .getByRole('button', { name: 'Terminal', exact: true })
     .click();
   const wrap = settings.getByRole('checkbox', { name: 'Wrap long lines' });
-  await expect(wrap).not.toBeChecked();
+  await soon(wrap).not.toBeChecked();
   // Clicked, not `check()`: the box shows the saved value, so it turns on once main has saved it.
   await wrap.click();
-  await expect(wrap).toBeChecked();
+  await soon(wrap).toBeChecked();
   await page.getByRole('button', { name: 'Close Settings' }).click();
-  await expect.poll(() => lines.count()).toBeGreaterThan(3);
+  await poll(() => lines.count()).toBeGreaterThan(3);
   const saved = JSON.parse(readFileSync(join(data, 'settings.json'), 'utf8')) as {
     terminal: { editorWrap: unknown };
   };
@@ -82,7 +79,7 @@ test('files: long lines wrap when the setting is on, at once and after a restart
   // After a restart, a new session's editor opens wrapped.
   const second = await launch();
   await second.page.getByRole('button', { name: 'New session' }).click();
-  await expect(second.page.locator('.session[data-light="idle"]')).toHaveCount(1);
-  await expect.poll(async () => (await openLongFile(second.page)).count()).toBeGreaterThan(3);
+  await soon(second.page.locator('.session[data-light="idle"]')).toHaveCount(1);
+  await poll(async () => (await openLongFile(second.page)).count()).toBeGreaterThan(3);
   await second.app.close();
 });

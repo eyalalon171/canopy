@@ -25,7 +25,17 @@ import { join } from 'node:path';
 
 import { expect, test, type ElectronApplication } from '@playwright/test';
 
-import { launchCanopy, PAST_TWO_READS_MS, ROOT, SHORT_READS, soon, windowFrom } from './app';
+import {
+  clickSoon,
+  launchCanopy,
+  PAST_TWO_READS_MS,
+  poll,
+  ROOT,
+  SHORT_READS,
+  soon,
+  typeLine,
+  windowFrom,
+} from './app';
 
 let workLink = '';
 let work = '';
@@ -143,13 +153,7 @@ test('batch: a gate makes a branch clear, a hold stops it, and a merge tells the
   const session = (key: string) => page.locator(`.session[data-session-key="${key}"]`);
   const terminal = (key: string) =>
     page.locator(`.session-terminal[data-session-key="${key}"] .xterm-rows`);
-  const type = async (key: string, line: string) => {
-    // Its row first: only the selected session's terminal shows.
-    await session(key).click();
-    await page.locator(`.session-terminal[data-session-key="${key}"]`).click();
-    await page.keyboard.type(line);
-    await page.keyboard.press('Enter');
-  };
+  const type = (key: string, line: string) => typeLine(page, key, line);
   const row = (folder: string) => page.locator(`.worktree[data-worktree="${folder}"]`);
   const chip = (folder: string) => row(folder).locator('.worktree-row .batch-chip');
   const gate = (key: string, sha: string) =>
@@ -291,12 +295,7 @@ test('a lead whose batch has no branch left keeps its mark, and its card offers 
   const session = (key: string) => page.locator(`.session[data-session-key="${key}"]`);
   const terminal = (key: string) =>
     page.locator(`.session-terminal[data-session-key="${key}"] .xterm-rows`);
-  const type = async (key: string, line: string) => {
-    await session(key).click();
-    await page.locator(`.session-terminal[data-session-key="${key}"]`).click();
-    await page.keyboard.type(line);
-    await page.keyboard.press('Enter');
-  };
+  const type = (key: string, line: string) => typeLine(page, key, line);
   const chip = page.locator(`.worktree[data-worktree="${wtA}"] .worktree-row .batch-chip`);
   const mark = session('s1').locator('.coordinator-mark');
 
@@ -305,39 +304,38 @@ test('a lead whose batch has no branch left keeps its mark, and its card offers 
   const where = page.getByRole('dialog', { name: 'New session in kept' });
   await where.getByRole('radio', { name: /repo's own folder/ }).check();
   await where.getByRole('button', { name: 'Start' }).click();
-  await expect(terminal('s1')).toContainText('fake agent ready');
+  await soon(terminal('s1')).toContainText('fake agent ready');
   await page.getByRole('button', { name: 'Start a session in task-t1-1-a' }).click();
-  await expect(terminal('s2')).toContainText('fake agent ready');
+  await soon(terminal('s2')).toContainText('fake agent ready');
   const a = commit(wtA, 'a.ts');
   git(wtA, 'push', '-q', 'origin', 'task-t1-1-a');
   await type('s2', `api gate ${JSON.stringify({ result: 'passed', commit: a })}`);
-  await expect(chip).toHaveText('1 · clear');
+  await soon(chip).toHaveText('1 · clear');
 
   // The session on main is made the lead from its card; it never joins the batch, so it stays when the batch goes.
   await pickFromNextMenu(app, "Make this the repo's lead — its batch's events come here");
   await session('s1').click({ button: 'right' });
-  await expect(mark).toBeVisible({ timeout: 20_000 });
+  await soon(mark).toBeVisible({ timeout: 20_000 });
 
   // The task's session ends, and its worktree and branch go: the batch has no branch left.
   await type('s2', '/exit');
   git(repo, 'worktree', 'remove', wtA);
   git(repo, 'branch', '-D', 'task-t1-1-a');
   const kept = join(data, 'batch.json');
-  await expect
-    .poll(() => (existsSync(kept) ? readFileSync(kept, 'utf8') : 'task-t1-1-a'), {
-      timeout: 30_000,
-    })
-    .not.toContain('task-t1-1-a');
-  await expect(chip).toHaveCount(0);
+  await poll(
+    () => (existsSync(kept) ? readFileSync(kept, 'utf8') : 'task-t1-1-a'),
+    30_000,
+  ).not.toContain('task-t1-1-a');
+  await soon(chip).toHaveCount(0);
   // Still the lead's card, with its mark; and its menu offers No lead, which clears it.
-  await expect(mark).toBeVisible();
+  await soon(mark).toBeVisible();
   await pickFromNextMenu(app, 'No lead — branches merge one at a time');
   await session('s1').click({ button: 'right' });
-  await expect(mark).toHaveCount(0);
+  await soon(mark).toHaveCount(0);
   const log = join(data, 'messages.json');
-  await expect
-    .poll(() => (existsSync(log) ? readFileSync(log, 'utf8') : ''), { timeout: 10_000 })
-    .toContain('is no longer the lead');
+  await poll(() => (existsSync(log) ? readFileSync(log, 'utf8') : ''), 10_000).toContain(
+    'is no longer the lead',
+  );
 
   expect(problems).toEqual([]);
   await app.close();
@@ -389,12 +387,7 @@ test('a lead on main: its plan branch in a worktree with no session rides last i
   const session = (key: string) => page.locator(`.session[data-session-key="${key}"]`);
   const terminal = (key: string) =>
     page.locator(`.session-terminal[data-session-key="${key}"] .xterm-rows`);
-  const type = async (key: string, line: string) => {
-    await session(key).click();
-    await page.locator(`.session-terminal[data-session-key="${key}"]`).click();
-    await page.keyboard.type(line);
-    await page.keyboard.press('Enter');
-  };
+  const type = (key: string, line: string) => typeLine(page, key, line);
   const api = (key: string, tool: string, args: unknown) =>
     type(key, `api ${tool} ${JSON.stringify(args)}`);
   const folderOf = (branch: string): string => {
@@ -547,28 +540,22 @@ test('a lead adopts a branch started outside its batch, through an ask with its 
   });
   const problems: string[] = [];
   page.on('pageerror', (error) => problems.push(error.message));
-  const session = (key: string) => page.locator(`.session[data-session-key="${key}"]`);
   const terminal = (key: string) =>
     page.locator(`.session-terminal[data-session-key="${key}"] .xterm-rows`);
-  const type = async (key: string, line: string) => {
-    await session(key).click();
-    await page.locator(`.session-terminal[data-session-key="${key}"]`).click();
-    await page.keyboard.type(line);
-    await page.keyboard.press('Enter');
-  };
+  const type = (key: string, line: string) => typeLine(page, key, line);
   const api = (key: string, tool: string, args: unknown) =>
     type(key, `api ${tool} ${JSON.stringify(args)}`);
   const asks = page.getByRole('region', { name: 'A session asks you' });
 
   // The lead starts T1-6 by its item, which joins its batch, and is told it leads (P6).
   await page.getByRole('button', { name: 'New session in adopt' }).click();
-  await expect(terminal('s1')).toContainText('fake agent ready');
+  await soon(terminal('s1')).toContainText('fake agent ready');
   await api('s1', 'start_sessions', {
     sessions: [{ item: 'T1-6', where: 'new_worktree', prompt: 'where am I' }],
   });
-  await asks.getByRole('button', { name: 'Confirm' }).click();
-  await expect(terminal('s2')).toContainText('cwd:', { timeout: 20_000 });
-  await expect(terminal('s1')).toContainText(
+  await clickSoon(asks.getByRole('button', { name: 'Confirm' }));
+  await soon(terminal('s2')).toContainText('cwd:', { timeout: 20_000 });
+  await soon(terminal('s1')).toContainText(
     "Message from @the-Canopy-app: You are now this repo's lead",
     {
       timeout: 20_000,
@@ -579,11 +566,11 @@ test('a lead adopts a branch started outside its batch, through an ask with its 
   // T1-9 on a branch named by hand: a train of one.
   const other = 'task-t1-9-other';
   await api('s1', 'start_session', { where: 'new_worktree', branch: other, prompt: 'where am I' });
-  await asks.getByRole('button', { name: 'Confirm' }).click();
-  await expect(terminal('s3')).toContainText('cwd:', { timeout: 20_000 });
+  await clickSoon(asks.getByRole('button', { name: 'Confirm' }));
+  await soon(terminal('s3')).toContainText('cwd:', { timeout: 20_000 });
   await expect(async () => {
     await type('s1', 'api train');
-    await expect(terminal('s1')).toContainText(`api: train state=building commit=- cars=${first}`, {
+    await soon(terminal('s1')).toContainText(`api: train state=building commit=- cars=${first}`, {
       timeout: 1000,
     });
   }).toPass({ timeout: 20_000 });
@@ -591,34 +578,34 @@ test('a lead adopts a branch started outside its batch, through an ask with its 
   // The adopt waits as an ask, with the branch, its boundary and its place; nothing changed yet (P1, P2).
   const boundary = 'Own src/x.ts only. Run pnpm e2e e2e/x.spec.ts under the lock.';
   await api('s1', 'train', { action: 'adopt', branch: other, boundary, after: 'T1-6' });
-  await expect(terminal('s1')).toContainText(
+  await soon(terminal('s1')).toContainText(
     "api: waiting for the user's OK in Canopy: Adopt T1-9 into its batch",
   );
-  await expect(asks).toContainText('Adopt T1-9 into its batch');
-  await expect(asks).toContainText(`Branch ${other}, its session`);
+  await soon(asks).toContainText('Adopt T1-9 into its batch');
+  await soon(asks).toContainText(`Branch ${other}, its session`);
   // Whole, in the first command's box under its own label (sprint 5.25, P4).
-  await expect(asks.getByLabel('Boundary', { exact: true })).toHaveText(boundary);
-  await expect(asks).toContainText('Place in the train: after T1-6');
-  await expect(asks).toContainText('Its worker will commit, push its own branch');
-  await expect(terminal('s3')).not.toContainText('Message from @the-Canopy-app');
+  await soon(asks.getByLabel('Boundary', { exact: true })).toHaveText(boundary);
+  await soon(asks).toContainText('Place in the train: after T1-6');
+  await soon(asks).toContainText('Its worker will commit, push its own branch');
+  await soon(terminal('s3')).not.toContainText('Message from @the-Canopy-app');
 
   // Confirm: batched after T1-6; its worker gets the handover, the lead the outcome (P3).
-  await asks.getByRole('button', { name: 'Confirm' }).click();
-  await expect(terminal('s3')).toContainText('Message from @the-Canopy-app: The user confirmed: ', {
+  await clickSoon(asks.getByRole('button', { name: 'Confirm' }));
+  await soon(terminal('s3')).toContainText('Message from @the-Canopy-app: The user confirmed: ', {
     timeout: 20_000,
   });
-  await expect(terminal('s1')).toContainText(
+  await soon(terminal('s1')).toContainText(
     'Message from @the-Canopy-app: The user confirmed: T1-9 is adopted into your batch, after T1-6',
     { timeout: 20_000 },
   );
   // The fake shows a message's first line, as Claude Code does; the log keeps it whole.
   const log = join(data, 'messages.json');
-  await expect
-    .poll(() => (existsSync(log) ? readFileSync(log, 'utf8') : ''))
-    .toContain(JSON.stringify(boundary).slice(1, -1));
+  await poll(() => (existsSync(log) ? readFileSync(log, 'utf8') : '')).toContain(
+    JSON.stringify(boundary).slice(1, -1),
+  );
   expect(readFileSync(log, 'utf8')).toContain('Commit no roadmap row or Changelog line');
   await type('s1', 'api train');
-  await expect(terminal('s1')).toContainText(
+  await soon(terminal('s1')).toContainText(
     `api: train state=building commit=- cars=${first},${other}`,
   );
 
@@ -670,25 +657,22 @@ test('a running card offers the lead in a repo with an origin and no batch (T5-2
 
   // One session on main, no sprint or task branch: no batch, and still the card's menu makes it the lead.
   await page.getByRole('button', { name: 'New session in unled' }).click();
-  await expect(terminal).toContainText('fake agent ready');
+  await soon(terminal).toContainText('fake agent ready');
   await pickFromNextMenu(app, "Make this the repo's lead — its batch's events come here");
   await page.locator('.session[data-session-key="s1"]').click({ button: 'right' });
-  await expect(terminal).toContainText(
-    "Message from @the-Canopy-app: You are now this repo's lead",
-    {
-      timeout: 20_000,
-    },
-  );
+  await soon(terminal).toContainText("Message from @the-Canopy-app: You are now this repo's lead", {
+    timeout: 20_000,
+  });
 
   // T5-100: the lead picked in the window reaches the session API with no branch in its batch, in `batch` and
   // `sessions` both: Canopy's own session read an empty batch as a repo with no lead.
   await page.locator('.session-terminal[data-session-key="s1"]').click(); // the menu took the focus
   await page.keyboard.type('api batch');
   await page.keyboard.press('Enter');
-  await expect(terminal).toContainText(/api: batch lead=\S+/);
+  await soon(terminal).toContainText(/api: batch lead=\S+/);
   await page.keyboard.type('api sessions');
   await page.keyboard.press('Enter');
-  await expect(terminal).toContainText(/api: you repo=unled branch=main .* lead/);
+  await soon(terminal).toContainText(/api: you repo=unled branch=main .* lead/);
 
   // T5-112: the lead stops; its card keeps the mark, and its menu offers No lead and nothing else of the lead's,
   // which clears it, the old lead's notice queued for it (T5-108). A prompt first, which saves the session, as a real
@@ -697,24 +681,24 @@ test('a running card offers the lead in a repo with an origin and no batch (T5-2
   const mark = card.locator('.coordinator-mark');
   await page.keyboard.type('prompt lead the batch');
   await page.keyboard.press('Enter');
-  await expect(card).toHaveAttribute('data-light', 'working');
+  await soon(card).toHaveAttribute('data-light', 'working');
   await page.keyboard.type('/exit');
   await page.keyboard.press('Enter');
   // T4-59: the card shows exited from the fake's SessionEnd, before its process's exit reaches main; the notice is
   // queued either way, as main's messages count no session whose light is exited (`runningSessions`, unit-tested).
-  await expect(card).toHaveAttribute('data-light', 'exited');
-  await expect(mark).toBeVisible();
+  await soon(card).toHaveAttribute('data-light', 'exited');
+  await soon(mark).toBeVisible();
   await pickFromNextMenu(app, 'No lead — branches merge one at a time');
   await card.click({ button: 'right' });
-  await expect(mark).toHaveCount(0);
+  await soon(mark).toHaveCount(0);
   expect(await lastMenu(app)).toEqual([
     'No lead — branches merge one at a time',
     'Activity — its turns and calls',
   ]);
   const log = join(data, 'messages.json');
-  await expect
-    .poll(() => (existsSync(log) ? readFileSync(log, 'utf8') : ''), { timeout: 10_000 })
-    .toMatch(/"text": "The user picked No lead[^"]*",\s*"status": "queued"/);
+  await poll(() => (existsSync(log) ? readFileSync(log, 'utf8') : ''), 10_000).toMatch(
+    /"text": "The user picked No lead[^"]*",\s*"status": "queued"/,
+  );
 
   expect(problems).toEqual([]);
   await app.close();

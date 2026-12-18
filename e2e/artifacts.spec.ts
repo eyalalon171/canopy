@@ -10,7 +10,7 @@ import { join } from 'node:path';
 
 import { expect, test, type Page } from '@playwright/test';
 
-import { expectCardLabel, launchCanopy, type Run } from './app';
+import { expectCardLabel, launchCanopy, poll, type Run, soon, typeLine } from './app';
 
 let work = '';
 let repo = '';
@@ -37,12 +37,6 @@ const terminal = (page: Page, key: string) =>
   page.locator(`.session-terminal[data-session-key="${key}"]`);
 
 /** Types a line into a session's terminal, as the user would. */
-async function type(page: Page, key: string, line: string): Promise<void> {
-  await terminal(page, key).click();
-  await page.keyboard.type(line);
-  await page.keyboard.press('Enter');
-}
-
 test("an artifact's badge opens main's address, and its watch leaves the light as a finished turn's", async () => {
   run = await launchCanopy({
     data: join(work, 'data-artifact'),
@@ -64,17 +58,17 @@ test("an artifact's badge opens main's address, and its watch leaves the light a
   await page.getByRole('button', { name: 'Add repository…' }).click();
   await page.getByRole('button', { name: 'New session' }).click();
   const card = session(page, 's1');
-  await expect(card).toHaveAttribute('data-light', 'idle');
-  await expect(terminal(page, 's1').locator('.xterm-rows')).toContainText('fake agent ready');
-  await expect(card.locator('.artifact-badge')).toHaveCount(0);
+  await soon(card).toHaveAttribute('data-light', 'idle');
+  await soon(terminal(page, 's1').locator('.xterm-rows')).toContainText('fake agent ready');
+  await soon(card.locator('.artifact-badge')).toHaveCount(0);
 
   // The publish: a badge on the card's first line, its title in the tooltip (P3).
-  await type(page, 's1', 'artifact');
+  await typeLine(page, 's1', 'artifact');
   await expectCardLabel(card, 'publish an artifact');
   const badge = card.getByRole('button', { name: 'Artifact Fake probe: open in the browser' });
-  await expect(badge).toBeVisible();
-  await expect(badge).toHaveAttribute('title', /Fake probe/);
-  await expect(badge).toBeInViewport();
+  await soon(badge).toBeVisible();
+  await soon(badge).toHaveAttribute('title', /Fake probe/);
+  await soon(badge).toBeInViewport();
   const line = await card.locator('.session-line').boundingBox();
   const box = await badge.boundingBox();
   expect(box?.y ?? -1).toBeGreaterThanOrEqual((line?.y ?? 0) - 1);
@@ -83,23 +77,23 @@ test("an artifact's badge opens main's address, and its watch leaves the light a
   );
 
   // Only the watch is left after the turn: the turn ended (seen, sprint 2.14), never background (P4).
-  await expect(card).toHaveAttribute('data-light', 'seen');
+  await soon(card).toHaveAttribute('data-light', 'seen');
   // A window that must pass (sprint 4.4, P8): the watch never turns the light background.
   await page.waitForTimeout(600);
-  await expect(card).toHaveAttribute('data-light', 'seen');
+  await soon(card).toHaveAttribute('data-light', 'seen');
 
   // A click opens the address main holds for the session, which never reached the window.
   await badge.click();
-  await expect.poll(opened).toEqual(['https://claude.ai/artifact/FakeProbe']);
+  await poll(opened).toEqual(['https://claude.ai/artifact/FakeProbe']);
   expect(await page.content()).not.toContain('artifact/FakeProbe');
 
   // A background shell still lights background, with the badge kept.
-  await type(page, 's1', 'bg');
-  await expect(card).toHaveAttribute('data-light', 'background');
-  await expect(badge).toBeVisible();
+  await typeLine(page, 's1', 'bg');
+  await soon(card).toHaveAttribute('data-light', 'background');
+  await soon(badge).toBeVisible();
 
   // The session ends: main forgets the address, and the badge goes.
-  await type(page, 's1', '/exit');
-  await expect(card).toHaveAttribute('data-light', 'exited');
-  await expect(card.locator('.artifact-badge')).toHaveCount(0);
+  await typeLine(page, 's1', '/exit');
+  await soon(card).toHaveAttribute('data-light', 'exited');
+  await soon(card.locator('.artifact-badge')).toHaveCount(0);
 });

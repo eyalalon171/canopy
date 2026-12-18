@@ -11,9 +11,9 @@ import { cpSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } f
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
+import { test, type ElectronApplication, type Page } from '@playwright/test';
 
-import { launchCanopy, ROOT, soon } from './app';
+import { launchCanopy, poll, ROOT, soon, typeLine } from './app';
 
 let workLink = '';
 let work = '';
@@ -91,13 +91,7 @@ test('the session API: each session reads the others through the server Canopy p
   const session = (key: string) => page.locator(`.session[data-session-key="${key}"]`);
   const terminal = (p: Page, key: string) =>
     p.locator(`.session-terminal[data-session-key="${key}"] .xterm-rows`);
-  const type = async (p: Page, key: string, line: string) => {
-    // Its row first: only the selected session's terminal shows.
-    await p.locator(`.session[data-session-key="${key}"]`).click();
-    await p.locator(`.session-terminal[data-session-key="${key}"]`).click();
-    await p.keyboard.type(line);
-    await p.keyboard.press('Enter');
-  };
+  const type = (p: Page, key: string, line: string) => typeLine(p, key, line);
   const plans = page.getByRole('region', { name: 'Plans' });
 
   // A sprint started from the plan, in a new worktree on its branch: named after its item.
@@ -186,7 +180,7 @@ test('the session API: each session reads the others through the server Canopy p
       .match(/api: other [^\n]*?light=(\S+)/g)
       ?.at(-1);
   await type(page, 's2', 'api sessions');
-  await expect.poll(lastLight).toMatch(/light=seen$/);
+  await poll(lastLight).toMatch(/light=seen$/);
 
   // After a restart the sprint's session reopens with its name.
   await quit(first.app);

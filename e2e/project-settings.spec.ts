@@ -21,7 +21,7 @@ import { join } from 'node:path';
 
 import { expect, test, type ElectronApplication } from '@playwright/test';
 
-import { launchCanopy } from './app';
+import { launchCanopy, poll, soon, typeLine } from './app';
 
 let workLink = '';
 let work = '';
@@ -87,9 +87,9 @@ async function holdFigureSave(app: ElectronApplication) {
       await app.evaluate(() => {
         (globalThis as { __figureRelease?: () => void }).__figureRelease?.();
       });
-      await expect
-        .poll(() => app.evaluate(() => (globalThis as { __figureDone?: boolean }).__figureDone))
-        .toBe(true);
+      await poll(() =>
+        app.evaluate(() => (globalThis as { __figureDone?: boolean }).__figureDone),
+      ).toBe(true);
     },
   };
 }
@@ -130,12 +130,7 @@ test('a repo’s permission mode reaches its sessions, and its spend figure pass
   const session = (key: string) => page.locator(`.session[data-session-key="${key}"]`);
   const terminal = (key: string) =>
     page.locator(`.session-terminal[data-session-key="${key}"] .xterm-rows`);
-  const type = async (key: string, line: string) => {
-    await session(key).click();
-    await page.locator(`.session-terminal[data-session-key="${key}"]`).click();
-    await page.keyboard.type(line);
-    await page.keyboard.press('Enter');
-  };
+  const type = (key: string, line: string) => typeLine(page, key, line);
   const openRepoSettings = async () => {
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
     await page
@@ -149,15 +144,15 @@ test('a repo’s permission mode reaches its sessions, and its spend figure pass
   try {
     // P1, P5: set on the repo's page; a refused figure says why and saves nothing.
     await openRepoSettings();
-    await expect(mode).toHaveValue('default');
+    await soon(mode).toHaveValue('default');
     await mode.selectOption('acceptEdits');
     await figure.fill('1.234');
     await figure.press('Enter');
-    await expect(page.getByRole('alert')).toContainText('at most two decimals');
+    await soon(page.getByRole('alert')).toContainText('at most two decimals');
     await figure.fill('$0.25');
     await figure.press('Enter');
-    await expect(page.getByRole('alert')).toHaveCount(0);
-    await expect(figure).toHaveValue('0.25');
+    await soon(page.getByRole('alert')).toHaveCount(0);
+    await soon(figure).toHaveValue('0.25');
     const saved = JSON.parse(readFileSync(join(data, 'settings.json'), 'utf8')) as {
       projects: unknown;
     };
@@ -170,32 +165,32 @@ test('a repo’s permission mode reaches its sessions, and its spend figure pass
 
     // P2: a session started in the repo gets the flag.
     await page.getByRole('button', { name: 'New session in ps-repo' }).click();
-    await expect(terminal('s1')).toContainText('fake agent ready');
-    await expect(terminal('s1')).toContainText('extra args: --permission-mode acceptEdits');
+    await soon(terminal('s1')).toContainText('fake agent ready');
+    await soon(terminal('s1')).toContainText('extra args: --permission-mode acceptEdits');
 
     // P6: today's spend passes the figure: one row in Activity, and nothing else changes.
     await type('s1', 'prompt hello');
     await type('s1', 'usage 10 0.5');
     await page.getByRole('button', { name: 'Activity', exact: true }).click();
-    await expect(page.getByRole('region', { name: 'Activity' })).toContainText(
+    await soon(page.getByRole('region', { name: 'Activity' })).toContainText(
       'Spend · ps-repo spent $0.50 today, past its figure of $0.25',
     );
-    await expect.poll(() => spendRows(data).length, { timeout: 5_000 }).toBe(1);
+    await poll(() => spendRows(data).length, 5_000).toBe(1);
     expect(spendRows(data)[0]?.['repoPath']).toBe(repo);
     // A later report the same day adds no row: the card's % shows it was taken in first.
     await page.getByRole('button', { name: 'Activity', exact: true }).click();
     await type('s1', 'usage 12 0.8');
-    await expect(session('s1').locator('.usage-percent')).toHaveText('12%');
+    await soon(session('s1').locator('.usage-percent')).toHaveText('12%');
     expect(spendRows(data)).toHaveLength(1);
 
     // T7-4: past its figure, the repo is marked in the sidebar and in Fly, with today's spend as main last worked it
     // out; from main's own check, so across main and the window.
     const past = 'ps-repo spent $0.80 today, past its figure of $0.25';
     const repoRow = page.locator(`.repo[data-repo="${repo}"] .repo-row`);
-    await expect(repoRow.getByRole('img', { name: past })).toHaveText('$');
+    await soon(repoRow.getByRole('img', { name: past })).toHaveText('$');
     await page.getByRole('button', { name: /^Fly:/ }).click();
     const fly = page.getByRole('region', { name: 'Fly' });
-    await expect(fly.locator('.fly-repo-head').getByRole('img', { name: past })).toBeVisible();
+    await soon(fly.locator('.fly-repo-head').getByRole('img', { name: past })).toBeVisible();
     await fly.getByRole('button', { name: 'Close Fly' }).click();
 
     // T7-9: an edit typed while the figure's save is on the way stays a draft once the save ends, so Esc undoes it
@@ -205,7 +200,7 @@ test('a repo’s permission mode reaches its sessions, and its spend figure pass
     await figure.fill('1');
     await figure.press('Enter');
     await figure.pressSequentially('0');
-    await expect(figure).toHaveValue('10');
+    await soon(figure).toHaveValue('10');
     await held.release();
     // The save's answer reaches the window ahead of a later call's (one channel, in order), and a window that must
     // pass for React to draw what it set.
@@ -214,10 +209,10 @@ test('a repo’s permission mode reaches its sessions, and its spend figure pass
       (globalThis as unknown as { canopy: { spendMarks(): Promise<unknown> } }).canopy.spendMarks(),
     );
     await page.waitForTimeout(200);
-    await expect(figure).toHaveValue('10');
+    await soon(figure).toHaveValue('10');
     await figure.press('Escape');
-    await expect(figure).toHaveValue('1');
-    await expect(figure).toBeVisible();
+    await soon(figure).toHaveValue('1');
+    await soon(figure).toBeVisible();
     expect(
       (
         JSON.parse(readFileSync(join(data, 'settings.json'), 'utf8')) as {
@@ -227,16 +222,16 @@ test('a repo’s permission mode reaches its sessions, and its spend figure pass
     ).toEqual({ [repo]: 1 });
     await page.getByRole('button', { name: 'Close Settings' }).click();
     // T7-4: a figure raised past today's spend takes the mark away.
-    await expect(repoRow.getByRole('img', { name: /spent/ })).toHaveCount(0);
+    await soon(repoRow.getByRole('img', { name: /spent/ })).toHaveCount(0);
 
     // P1, P2: back to Your default, a new session gets no flag.
     await openRepoSettings();
     await mode.selectOption('default');
-    await expect(mode).toHaveValue('default');
+    await soon(mode).toHaveValue('default');
     await page.getByRole('button', { name: 'Close Settings' }).click();
     await page.getByRole('button', { name: 'New session in ps-repo' }).click();
-    await expect(terminal('s2')).toContainText('fake agent ready');
-    await expect(terminal('s2')).not.toContainText('extra args');
+    await soon(terminal('s2')).toContainText('fake agent ready');
+    await soon(terminal('s2')).not.toContainText('extra args');
     expect(problems).toEqual([]);
   } finally {
     await app.close();
@@ -305,30 +300,30 @@ test('a repo’s Ask with options gives its sessions the ask line, with the user
   try {
     // On by default: a session gets the line, the user's own prompt after it, and no extra argument for it.
     await page.getByRole('button', { name: 'New session in ask-repo' }).click();
-    await expect(terminal('s1')).toContainText('fake agent ready');
-    await expect(terminal('s1')).toContainText(
+    await soon(terminal('s1')).toContainText('fake agent ready');
+    await soon(terminal('s1')).toContainText(
       /appended: Canopy shows your questions to the user\s+\(3 lines\)/,
     );
-    await expect(terminal('s1')).not.toContainText('extra args');
+    await soon(terminal('s1')).not.toContainText('extra args');
 
     // Off on the repo's page: saved in Canopy's settings, and the next session gets the user's arguments as they are.
     await openRepoSettings();
-    await expect(ask).toBeChecked();
+    await soon(ask).toBeChecked();
     // A click, then the state: the box shows what main saved, once the settings come back.
     await ask.click();
-    await expect(ask).not.toBeChecked();
-    await expect.poll(askInText).toEqual({ [repo]: true });
+    await soon(ask).not.toBeChecked();
+    await poll(askInText).toEqual({ [repo]: true });
     await page.getByRole('button', { name: 'Close Settings' }).click();
     await page.getByRole('button', { name: 'New session in ask-repo' }).click();
-    await expect(terminal('s2')).toContainText('fake agent ready');
-    await expect(terminal('s2')).toContainText('extra args: --append-system-prompt=Brief.');
-    await expect(terminal('s2')).not.toContainText('appended:');
+    await soon(terminal('s2')).toContainText('fake agent ready');
+    await soon(terminal('s2')).toContainText('extra args: --append-system-prompt=Brief.');
+    await soon(terminal('s2')).not.toContainText('appended:');
 
     // On again: the entry goes.
     await openRepoSettings();
     await ask.click();
-    await expect(ask).toBeChecked();
-    await expect.poll(askInText).toEqual({});
+    await soon(ask).toBeChecked();
+    await poll(askInText).toEqual({});
     expect(problems).toEqual([]);
   } finally {
     await app.close();

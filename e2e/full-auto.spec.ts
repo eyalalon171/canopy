@@ -24,7 +24,7 @@ import { join } from 'node:path';
 
 import { expect, test } from '@playwright/test';
 
-import { launchCanopy, ROOT, SHORT_READS, soon } from './app';
+import { clickSoon, launchCanopy, poll, ROOT, SHORT_READS, soon, typeLine } from './app';
 
 let workLink = '';
 let work = '';
@@ -131,15 +131,9 @@ test('a full-auto batch: chosen on the start ask, its lead merges the passed tra
   });
   const problems: string[] = [];
   page.on('pageerror', (error) => problems.push(error.message));
-  const session = (key: string) => page.locator(`.session[data-session-key="${key}"]`);
   const terminal = (key: string) =>
     page.locator(`.session-terminal[data-session-key="${key}"] .xterm-rows`);
-  const type = async (key: string, line: string) => {
-    await session(key).click();
-    await page.locator(`.session-terminal[data-session-key="${key}"]`).click();
-    await page.keyboard.type(line);
-    await page.keyboard.press('Enter');
-  };
+  const type = (key: string, line: string) => typeLine(page, key, line);
   const api = (key: string, tool: string, args: unknown) =>
     type(key, `api ${tool} ${JSON.stringify(args)}`);
   const asks = page.getByRole('region', { name: 'A session asks you' });
@@ -154,21 +148,16 @@ test('a full-auto batch: chosen on the start ask, its lead merges the passed tra
     await soon(asks).toHaveCount(1);
     const menu = page.getByRole('combobox', { name: "This batch's mode" });
     await menu.selectOption('full-auto');
-    await expect(asks.locator('.mode-band')).toHaveAttribute('data-mode', 'full-auto');
-    await expect(asks.locator('.mode-band')).toContainText(
+    await soon(asks.locator('.mode-band')).toHaveAttribute('data-mode', 'full-auto');
+    await soon(asks.locator('.mode-band')).toContainText(
       'merges the passed train, in order, with merge commits',
     );
-    await asks.getByRole('button', { name: /^Confirm/ }).click();
+    await clickSoon(asks.getByRole('button', { name: /^Confirm/ }));
     await soon(terminal('s2')).toContainText('cwd:', { timeout: 20_000 });
-    await expect
-      .poll(
-        () => {
-          const kept = join(data, 'batch.json');
-          return existsSync(kept) ? readFileSync(kept, 'utf8') : '';
-        },
-        { timeout: 20_000 },
-      )
-      .toMatch(/"mode": ?"full-auto"/);
+    await poll(() => {
+      const kept = join(data, 'batch.json');
+      return existsSync(kept) ? readFileSync(kept, 'utf8') : '';
+    }, 20_000).toMatch(/"mode": ?"full-auto"/);
     const worker = git(repo, 'for-each-ref', '--format=%(refname:short)', 'refs/heads/task-t1-6-*');
     const lines = git(repo, 'worktree', 'list', '--porcelain').split('\n');
     const wt = (lines[lines.indexOf(`branch refs/heads/${worker}`) - 2] ?? '').replace(
@@ -270,12 +259,7 @@ test('a full-auto worker’s dialog: the lead’s proposal on the card, the user
   const session = (key: string) => page.locator(`.session[data-session-key="${key}"]`);
   const pane = (key: string) => page.locator(`.session-terminal[data-session-key="${key}"]`);
   const terminal = (key: string) => pane(key).locator('.xterm-rows');
-  const type = async (key: string, line: string) => {
-    await session(key).click();
-    await pane(key).click();
-    await page.keyboard.type(line);
-    await page.keyboard.press('Enter');
-  };
+  const type = (key: string, line: string) => typeLine(page, key, line);
   const api = (key: string, tool: string, args: unknown) =>
     type(key, `api ${tool} ${JSON.stringify(args)}`);
   const asks = page.getByRole('region', { name: 'A session asks you' });
@@ -297,7 +281,7 @@ test('a full-auto worker’s dialog: the lead’s proposal on the card, the user
     });
     await soon(asks).toHaveCount(1);
     await page.getByRole('combobox', { name: "This batch's mode" }).selectOption('full-auto');
-    await asks.getByRole('button', { name: /^Confirm/ }).click();
+    await clickSoon(asks.getByRole('button', { name: /^Confirm/ }));
     await soon(terminal('s2')).toContainText('cwd:', { timeout: 20_000 });
 
     // The worker's permission prompt (a `touch` in its own worktree): inside the limit, sent to the lead.
@@ -327,8 +311,8 @@ test('a full-auto worker’s dialog: the lead’s proposal on the card, the user
     await page.locator('.sidebar .fly-button').click();
     const allow = detail.getByRole('button', { name: 'Allow lead', exact: true });
     await soon(allow).toHaveClass(/fly-lead-proposed/);
-    await expect(allow.locator('.fly-lead-badge')).toHaveText('lead');
-    await expect(detail.locator('.fly-lead-line.proposed')).toHaveText(
+    await soon(allow.locator('.fly-lead-badge')).toHaveText('lead');
+    await soon(detail.locator('.fly-lead-line.proposed')).toHaveText(
       'Session 1: creates an empty file in its own worktree',
     );
     expect(counted()).toBeUndefined();
@@ -336,17 +320,15 @@ test('a full-auto worker’s dialog: the lead’s proposal on the card, the user
     // The user's answer, from the window: sent to the session, and counted once, matched.
     await allow.click();
     await soon(session('s2')).toHaveAttribute('data-light', 'working', { timeout: 3000 });
-    await expect
-      .poll(() => counted()?.repos[repo])
-      .toEqual([
-        expect.objectContaining({
-          kind: 'permission',
-          tool: 'Bash',
-          proposed: 'allow',
-          answered: 'allow',
-          outcome: 'matched',
-        }),
-      ]);
+    await poll(() => counted()?.repos[repo]).toEqual([
+      expect.objectContaining({
+        kind: 'permission',
+        tool: 'Bash',
+        proposed: 'allow',
+        answered: 'allow',
+        outcome: 'matched',
+      }),
+    ]);
     await fly.getByRole('button', { name: 'Close Fly' }).click();
     await soon(terminal('s2')).toContainText('fly answer: allow');
     // The rail shows the selected card's repo's count: a question's card next, with 1 of 50 matched.
@@ -357,7 +339,7 @@ test('a full-auto worker’s dialog: the lead’s proposal on the card, the user
     await soon(fly.locator('.fly-row.selected')).toHaveCount(1, { timeout: 5000 });
     await soon(detail).toContainText('Which colour?');
     await soon(fly.getByLabel('Shadow count')).toContainText('Shadow: 100.0%1/50');
-    await expect(fly.getByLabel('Shadow count')).toHaveAttribute(
+    await soon(fly.getByLabel('Shadow count')).toHaveAttribute(
       'title',
       /^shadow, shadow: 1 of 1 proposals matched \(100\.0%\), 0 outside, since \d{4}-\d\d-\d\d\. .*not yet \(2 of 4\)\.$/,
     );
@@ -413,12 +395,7 @@ test('a full-auto worker’s push is the user’s alone, and All to manual refus
   const session = (key: string) => page.locator(`.session[data-session-key="${key}"]`);
   const pane = (key: string) => page.locator(`.session-terminal[data-session-key="${key}"]`);
   const terminal = (key: string) => pane(key).locator('.xterm-rows');
-  const type = async (key: string, line: string) => {
-    await session(key).click();
-    await pane(key).click();
-    await page.keyboard.type(line);
-    await page.keyboard.press('Enter');
-  };
+  const type = (key: string, line: string) => typeLine(page, key, line);
   const api = (key: string, tool: string, args: unknown) =>
     type(key, `api ${tool} ${JSON.stringify(args)}`);
   const asks = page.getByRole('region', { name: 'A session asks you' });
@@ -441,7 +418,7 @@ test('a full-auto worker’s push is the user’s alone, and All to manual refus
     });
     await soon(asks).toHaveCount(1);
     await page.getByRole('combobox', { name: "This batch's mode" }).selectOption('full-auto');
-    await asks.getByRole('button', { name: /^Confirm/ }).click();
+    await clickSoon(asks.getByRole('button', { name: /^Confirm/ }));
     await soon(terminal('s2')).toContainText('cwd:', { timeout: 20_000 });
 
     // The push: on the card as outside, the lead told nothing.
@@ -453,8 +430,8 @@ test('a full-auto worker’s push is the user’s alone, and All to manual refus
     await soon(fly.locator('.fly-row')).toHaveCount(1, { timeout: 5000 });
     await fly.locator('.fly-row').click();
     await soon(detail.locator('.fly-lead-line.outside')).toContainText('Outside the lead’s limit:');
-    await expect(detail.locator('.fly-lead-line.outside')).toContainText('Not sent to the lead.');
-    await expect(detail.locator('.fly-lead-proposed')).toHaveCount(0);
+    await soon(detail.locator('.fly-lead-line.outside')).toContainText('Not sent to the lead.');
+    await soon(detail.locator('.fly-lead-proposed')).toHaveCount(0);
     // A window that must pass: a notice would be sent at once, with the card.
     await page.waitForTimeout(1000);
     expect(toLead()).toEqual([]);
