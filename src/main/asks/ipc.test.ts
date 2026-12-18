@@ -59,18 +59,28 @@ describe("the asks' *Activity* lines (sprint 5.19, P4)", () => {
     ]);
   });
 
-  it('logs a semi-auto ask that ran with no Confirm', async () => {
-    const { asks, answered } = setup();
-    await asks.run(CALLER, {
-      kind: 'end_session',
-      title: 'End app-T1-2',
-      details: [],
-      act: () => Promise.resolve('Ended.'),
+  // T5-154 (class `mode-wording`): the line names the batch's own mode.
+  for (const [mode, label] of [
+    ['semi-auto', 'Semi-auto'],
+    ['full-auto', 'Full-auto'],
+  ] as const) {
+    it(`logs a ${mode} ask that ran with no Confirm, in its mode`, async () => {
+      const { asks, answered } = setup();
+      await asks.run(
+        CALLER,
+        {
+          kind: 'end_session',
+          title: 'End app-T1-2',
+          details: [],
+          act: () => Promise.resolve('Ended.'),
+        },
+        mode,
+      );
+      expect(answered).toHaveLength(1);
+      expect(answered[0]).toMatchObject({ action: 'ran', sessionId: 's1', repoPath: '/w/app' });
+      expect(answered[0]?.text).toBe(`${label}, no Confirm: app-lead asked "End app-T1-2". Ended.`);
     });
-    expect(answered).toHaveLength(1);
-    expect(answered[0]).toMatchObject({ action: 'ran', sessionId: 's1', repoPath: '/w/app' });
-    expect(answered[0]?.text).toContain('Semi-auto, no Confirm: app-lead asked "End app-T1-2".');
-  });
+  }
 
   it("names the rows a batch's Confirm left on", () => {
     const ask = {

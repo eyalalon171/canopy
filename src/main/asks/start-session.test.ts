@@ -207,6 +207,25 @@ describe('start_session', () => {
     ]);
   });
 
+  // T5-154 (class `mode-wording`): a worker started again with no Confirm says so in the batch's own mode, never that
+  // the user confirmed.
+  it('words a restart with no Confirm by the batch’s mode, full-auto too (T5-154)', async () => {
+    const { w } = world();
+    for (const mode of ['semi-auto', 'full-auto'] as const) {
+      const outcome = await (
+        await ask(w, { where: 'worktree', branch: 'task-t1' })
+      ).act(new Set(), mode);
+      expect(outcome).toMatch(
+        new RegExp(
+          `^Ran with no Confirm \\(your batch is ${mode}, by the user's choice at its start\\): `,
+        ),
+      );
+    }
+    expect(
+      await (await ask(w, { where: 'worktree', branch: 'task-t1' })).act(new Set(), 'confirmed'),
+    ).toMatch(/^The user confirmed /);
+  });
+
   it('adds the worktree it starts in, and starts the session in the folder as the sidebar’s row spells it (T5-92)', async () => {
     // A repo listed through a link: git spells its worktrees by their real path, the row by the one Canopy made.
     const rows = new Map([
