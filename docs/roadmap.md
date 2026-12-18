@@ -478,6 +478,7 @@ workflow as a per-repo plugin, 5.4 the session API, in that order.
 | T5-141 | A worker reports *ready* with no open pull request, and the train is built and gated before its `merge` stops at the first car with none (T4-61's walk: `gh pr create` failed on GitHub's side, and nothing merged) | ⚪ | T4-61's walk | Check each car's open pull request when the train builds, and tell the worker and the lead which one has none before any gate | |
 | T5-142 | Guard for the class `lead-change`: every change of a repo's lead (a mark, *No lead*, `join`, a start's ask, a batch's end) goes through one place that tells the old and the new lead, with a unit test over each way in | ⚪ | class lead-change (the follow-ups brief, 2026-12-18) | Folds T5-102 at the batch's start | |
 | T5-143 | Guard for the class `typed-prompt`: a failed setup still types a first command into Claude's input, a path e1 no longer measures; pass it as the prompt argument there too, or keep it with T5-67's no-token e1 check | ⚪ | class typed-prompt (the follow-ups brief, 2026-12-18) | Folds T5-67; which way is decided at the start, after reading `src/main/asks/first-command.ts` | |
+| T5-144 | The history migration (the follow-ups brief, decision 11): a read-only review of the Changelog past its newest 25 entries and of the done rows' long cells, for anything still open, a decision or a fact kept nowhere else; then a one-off script trims done rows to one line and archives the Changelog; the conditional rows move to Deferred | ⚪ | the follow-ups brief (2026-12-18) | The lead's, on its plan branch in the batch with 5.27, once the review's list is resolved; the roadmap at or under 120 KB after it | |
 
 ### 6 — Phone
 
@@ -616,6 +617,7 @@ a sprint here.
 ## Changelog
 
 ### 2026-12-18 — the follow-ups brief; 5.27 and 5.28 planned
+- add: T5-144 ⚪, the history migration, the lead's in the next batch, so `plan-batch` and `batch` see it as a row
 - add: the [follow-ups brief](research/briefs/followups-design-brief.md), from `/canopy:interview` on #224 and #164 after the follow-up review: recording rules and `/canopy:record`, bug classes in `## Problems` with a guard on a class's second follow-up, ageing, counts, the history kept out of the roadmap, and the workflow rules any repo needs moved into the skills (maintainer)
 - add: [5.27 record](sprints/phase-5/sprint-5.27-record.md) ⚪ and [5.28 skills-any-repo](sprints/phase-5/sprint-5.28-skills-any-repo.md) ⚪, queued at #64 and #65 for the next batch, before 8.1; T4-68, T5-142, T5-143, T7-51, T7-52 and T7-53 ⚪, a guard for each class with an open row
 
