@@ -121,8 +121,9 @@
 #             40 ms after; a permission's deny, Stop 1.4 s after with no PostToolUse; a plan's deny (keep planning),
 #             the plan asked for again 2.8 s after (PreToolUse). The registry goes busy with the reply, as with a
 #             terminal's answer (the trial didn't log it). The reply is printed (`fly answer: <behavior> <each permission
-#             update as mode-or-type:destination, or -> <answers JSON>`). A
-#             dialog answered in the terminal first (`allow`, `escape`, `flyanswer`) ignores a reply after it, and
+#             update as mode-or-type:destination, or -> <answers JSON>`), and after an allow's PostToolUse,
+#             `fly answer sent`; a line typed between the two waits for it (T4-64), and CANOPY_FAKE_ALLOW_TAIL
+#             stretches the allow's 0.2 s, a race-maker. A dialog answered in the terminal first (`allow`, `escape`, `flyanswer`) ignores a reply after it, and
 #             the hook keeps running: Claude Code ended it only at SessionEnd (P1 (d)), so Canopy closes it
 #   flytasks  a task made and finished: TaskCreated and TaskCompleted inside the task tools' own calls (P2 (e)), and
 #             prints `task tools: <CLAUDE_CODE_ENABLE_TODO_TOOLS>`
@@ -251,6 +252,14 @@ hook() {
 # Sprint 7.2: the dialog that waits now, so a reply to one the terminal answered is ignored (see the top).
 dialog_file="${TMPDIR:-/tmp}/canopy-fake-dialog-$$"
 dialogs=0
+# T4-64: present from an allow's reply until its tool's PostToolUse is sent. A line typed meanwhile waits for it, as in
+# Claude Code: the allowed tool returns, with its PostToolUse, before the next step of the turn, so a later dialog's
+# hooks come after it. Without the wait, a `flyquestion` typed on `fly answer: allow` sent its hooks first, and the
+# late PostToolUse read as the question answered (needs you → working, its card gone under a click: 7.4's run).
+tail_file="${TMPDIR:-/tmp}/canopy-fake-tail-$$"
+# The gap from an allow to the Bash tool's PostToolUse, measured 0.2 s (see the top). A spec stretches it as a
+# race-maker, so a line typed on `fly answer: allow` would land before the PostToolUse without the wait above.
+allow_tail="${CANOPY_FAKE_ALLOW_TAIL:-0.2}"
 
 # Runs the answering hook beside a dialog with its payload ($1: the dialog's kind, $2: the extra fields), then acts on
 # the reply in the order measured (see the top).
@@ -272,16 +281,21 @@ const i = d.updatedInput || {};
 const mode = (d.updatedPermissions || []).map((p) => (p.mode || p.type) + ":" + p.destination).join(",");
 process.stdout.write([d.behavior, Buffer.from(JSON.stringify(i.answers || {})).toString("base64"), mode || "-"].join(" "));
 })')
+    [ "$2" = allow ] && : > "$tail_file"
     answers=$(printf '%s' "$3" | node -e 'let t = ""; process.stdin.on("data", (d) => (t += d)).on("end", () => process.stdout.write(Buffer.from(t, "base64").toString()))')
     echo "fly answer: $2 $4 $answers"
     status busy
     case "$1-$2" in
-      ask-allow) sleep 0.2; hook PostToolUse ',"tool_name":"Bash"' ;;
+      ask-allow) sleep "$allow_tail"; hook PostToolUse ',"tool_name":"Bash"' ;;
       ask-deny) sleep 1.4; hook Stop ;;
       question-allow) hook PostToolUse ",\"tool_name\":\"AskUserQuestion\",\"tool_response\":{\"answers\":$answers}" ;;
       plan-allow) hook PostToolUse ',"tool_name":"ExitPlanMode"' ;;
       plan-deny) sleep 2.8; hook PreToolUse ',"tool_name":"ExitPlanMode","tool_input":{}' ;;
     esac
+    if [ "$2" = allow ]; then
+      rm -f "$tail_file"
+      echo "fly answer sent"
+    fi
   ) &
 }
 
@@ -379,7 +393,7 @@ fi
 # message's turn is replayed by inbox.ts, in the order measured there.
 node "$(dirname "$0")/inbox.ts" "$CLAUDE_CODE_MESSAGING_SOCKET" "$session" "$$" "$registry" "$hook_command" &
 inbox_pid=$!
-trap 'kill "$inbox_pid" 2>/dev/null; rm -f "$dialog_file"' EXIT
+trap 'kill "$inbox_pid" 2>/dev/null; rm -f "$dialog_file" "$tail_file"' EXIT
 i=0
 while [ ! -S "$CLAUDE_CODE_MESSAGING_SOCKET" ] && [ $i -lt 50 ]; do sleep 0.05; i=$((i + 1)); done
 
@@ -660,6 +674,9 @@ if [ -n "$first" ]; then
   run_line "$first" && printf '> '
 fi
 while IFS= read -r line; do
+  # T4-64: an allowed tool's PostToolUse first (polled, at most 10 s; see tail_file).
+  i=0
+  while [ -e "$tail_file" ] && [ $i -lt 500 ]; do sleep 0.02; i=$((i + 1)); done
   run_line "$line" && printf '> '
 done
 rm -f "$registry/$$.json"
