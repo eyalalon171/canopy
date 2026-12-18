@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import type { Ask } from '../../shared/asks';
-import { AskList, MAX_ASKS_PER_SESSION, ranBy, type AskHow } from '../asks/list';
+import { AskList, MAX_ASKS_PER_SESSION, type AskHow } from '../asks/list';
 import { FULL_AUTO_CHOICE, MODE_TABLE, MODES_STILL, SEMI_AUTO_CHOICE } from '../../shared/modes'; // sprint 7.6; 7.4: the menu
 import { shownFolder } from '../asks/shown-path';
 import { expectTrimmed } from '../asks/test-text';
@@ -15,7 +15,15 @@ import { commit, sh, useTempRepo } from '../test-git';
 import { listWorktrees, type Worktree } from '../worktrees';
 // `tools` first, as main loads them: it spreads `ACTION_TOOLS`, and `action-tools` imports from it.
 import './tools';
-import { callActionTool, MAX_BATCH, type ActionModel, type ActionToolsWorld } from './action-tools';
+import {
+  callActionTool,
+  heldWhy,
+  ISSUES_OFF_BAND,
+  keptLine,
+  MAX_BATCH,
+  type ActionModel,
+  type ActionToolsWorld,
+} from './action-tools';
 import type { DirectoryEntry } from './directory';
 import type { RepoPlan } from '../../shared/plan';
 
@@ -794,6 +802,7 @@ describe('modes (sprint 7.6)', () => {
       full: FULL_AUTO_CHOICE,
       rows: MODE_TABLE,
       still: MODES_STILL,
+      issuesOff: ISSUES_OFF_BAND, // T5-155: the repo's Issues is off
     });
     await asks.confirm(ask.id, ['row-1', SEMI_AUTO_CHOICE]);
     expect(set).toEqual([`${paths.repo} lead semi-auto`]);
@@ -818,6 +827,48 @@ describe('modes (sprint 7.6)', () => {
     expect(said).toContain("Your batch is full-auto, by the user's choice");
     expect(said).toContain('call `merge` with no question');
     expect(said).toContain('`propose`');
+    // T5-155: the repo's Issues is off, and the lead hears its merge would stop.
+    expect(said).toContain("The repo's Issues setting is off, so a full-auto `merge` would stop");
+  });
+
+  // T5-155 (decided by the maintainer): the start's menu and its outcome say a full-auto merge needs Issues on.
+  it('says a full-auto merge needs the repo’s Issues on, and plainly when it’s off (T5-155)', async () => {
+    const { call, asks, notices, world } = setup();
+    const actions = world.actions as ActionModel;
+    actions.startMode = () => ({ preset: 'full-auto' });
+    actions.setMode = () => Promise.resolve(true);
+    (world as { repos: ActionToolsWorld['repos'] }).repos = () =>
+      Promise.resolve([{ name: 'app', path: paths.repo, plan: { kind: 'none' }, issues: true }]);
+    await call('start_sessions', items);
+    const ask = only(asks);
+    expect(ask.band?.issuesOff).toBeUndefined(); // on: no warning
+    expect(
+      ask.band?.rows.find((r) => r.modes.length === 1 && r.text.includes('merges'))?.text,
+    ).toBe('merges the passed train, in order, with merge commits (needs the repo’s Issues on)');
+    await asks.confirm(ask.id, ['row-1', SEMI_AUTO_CHOICE, FULL_AUTO_CHOICE]);
+    expect(notices.at(-1)?.[1]).toContain(
+      "A full-auto merge runs through the user's gh or glab, which needs the repo's Issues setting on: it is on.",
+    );
+    expect(ISSUES_OFF_BAND).toBe(
+      'This repo’s Issues setting is off, so a full-auto merge would stop at its first pull request: turn Issues on in the repo’s settings before the merge, or choose semi-auto.',
+    );
+  });
+
+  // T5-154, the guard of the class `mode-wording`: the start's line names the mode the batch kept, never another.
+  it('words the kept mode’s line by that mode, full-auto too (T5-154)', () => {
+    for (const issues of [true, false]) {
+      expect(keptLine('semi-auto', true, issues)).toMatch(/^Your batch is semi-auto, by /);
+      expect(keptLine('semi-auto', true, issues)).toContain('the merge still ask');
+      expect(keptLine('full-auto', true, issues)).toMatch(/^Your batch is full-auto, by /);
+      expect(keptLine('full-auto', true, issues)).not.toContain('semi-auto');
+      expect(keptLine('full-auto', false, issues)).toBe(
+        'The user chose full-auto, but no branch joined a batch you lead: it stays manual.',
+      );
+    }
+    expect(heldWhy('semi-auto', ['a: x', 'b: y'])).toContain('Your batch is semi-auto, but');
+    expect(heldWhy('full-auto', ['a: x'])).toMatch(
+      /^Your batch is full-auto, but .* a: x differs /,
+    );
   });
 
   it('leaves the batch manual when the tick is off, and offers none when the start widens a batch (P3)', async () => {
@@ -885,30 +936,39 @@ describe('modes (sprint 7.6)', () => {
     ]);
   });
 
-  it('runs an ask its semi-auto batch covers with no Confirm, and says so (P4)', async () => {
-    const { call, asks, notices, hows, world, done } = setup();
-    const actions = world.actions as ActionModel;
-    const scopes: unknown[] = [];
-    actions.semiAuto = (caller, _repo, scope) => {
-      scopes.push(scope);
-      return caller === 'lead';
-    };
-    const answer = await call('end_sessions', { sessions: ['one', 'two'] });
-    expect(answer).toMatchObject({ kind: 'ok', value: { ran: 'with no Confirm: End 2 sessions' } });
-    expect(scopes).toEqual([{ kind: 'end', sessionIds: ['s1', 's2'] }]);
-    expect(asks.list()).toEqual([]);
-    await expect.poll(() => notices.length).toBe(1);
-    expect(done).toEqual(['end s1', 'end s2']);
-    // T5-104: main hears no Confirm happened, so *Activity* names the semi-auto lead's ask.
-    expect(hows).toEqual([
-      ['s1', 'semi-auto'],
-      ['s2', 'semi-auto'],
-    ]);
-    expect(notices[0]?.[1]).toBe(
-      `${ranBy('semi-auto')} "End 2 sessions":\n1. one: one is ended.\n2. two: two is ended.`,
-    );
-    expect(asks.done().map((d) => d.title)).toEqual(['End 2 sessions']);
-  });
+  // T5-154, the guard of the class `mode-wording`: each text naming the mode takes it from the batch, full-auto too.
+  for (const mode of ['semi-auto', 'full-auto'] as const) {
+    it(`runs an ask its ${mode} batch covers with no Confirm, and says so in its mode (P4, T5-154)`, async () => {
+      const { call, asks, notices, hows, world, done } = setup();
+      const actions = world.actions as ActionModel;
+      const scopes: unknown[] = [];
+      actions.semiAuto = (caller, _repo, scope) => {
+        scopes.push(scope);
+        return caller === 'lead' ? mode : undefined;
+      };
+      const answer = await call('end_sessions', { sessions: ['one', 'two'] });
+      expect(answer).toEqual({
+        kind: 'ok',
+        value: {
+          ran: 'with no Confirm: End 2 sessions',
+          next: `Your batch is ${mode}, by the user's choice at its start. The outcome comes as a notice from Canopy.`,
+        },
+      });
+      expect(scopes).toEqual([{ kind: 'end', sessionIds: ['s1', 's2'] }]);
+      expect(asks.list()).toEqual([]);
+      await expect.poll(() => notices.length).toBe(1);
+      expect(done).toEqual(['end s1', 'end s2']);
+      // T5-104: main hears no Confirm happened, so *Activity* names the batch's mode's lead's ask.
+      expect(hows).toEqual([
+        ['s1', mode],
+        ['s2', mode],
+      ]);
+      expect(notices[0]?.[1]).toBe(
+        `Ran with no Confirm (your batch is ${mode}, by the user's choice at its start) "End 2 sessions":\n1. one: one is ended.\n2. two: two is ended.`,
+      );
+      expect(asks.done().map((d) => d.title)).toEqual(['End 2 sessions']);
+    });
+  }
 
   it('keeps a removal with a changed local copy waiting for Confirm, alone or in a batch (T5-54)', async () => {
     const folder = worktree('task-t1-9-z');
@@ -925,11 +985,20 @@ describe('modes (sprint 7.6)', () => {
     const scopes: unknown[] = [];
     (world.actions as ActionModel).semiAuto = (_caller, _repo, scope) => {
       scopes.push(scope);
-      return true;
+      return 'full-auto';
     };
-    await call('remove_worktree', { branch: 'task-t1-9-z' });
-    await call('remove_worktrees', { branches: ['task-t1-9-z'] });
-    expect(scopes).toEqual([]);
+    // T5-159: each answer says it waits for the user after all, in the batch's mode, and names the copy.
+    const why =
+      "Your batch is full-auto, but this ask waits for the user's Confirm: task-t1-9-z: .env differs from the repo folder's, and a changed local copy is the user's to decide. Nothing ended your batch's mode.";
+    for (const answer of [
+      await call('remove_worktree', { branch: 'task-t1-9-z' }),
+      await call('remove_worktrees', { branches: ['task-t1-9-z'] }),
+    ])
+      expect(answer).toMatchObject({
+        kind: 'ok',
+        value: { waiting: expect.any(String) as unknown, why },
+      });
+    expect(scopes).toHaveLength(2);
     expect(asks.list().map((a) => a.kind)).toEqual(['remove_worktree', 'remove_worktrees']);
     expect(asks.list()[1]?.rows[0]?.title).toContain('its .env differs from the repo folder’s');
     expect(asks.done()).toEqual([]);
@@ -942,7 +1011,8 @@ describe('modes (sprint 7.6)', () => {
     sh(paths.repo, 'update-ref', 'refs/remotes/origin/main', sh(paths.repo, 'rev-parse', 'main'));
     writeFileSync(join(paths.repo, '.gitignore'), '');
     const { call, notices, hows, sessions, world } = setup();
-    (world.actions as ActionModel).semiAuto = (caller) => caller === 'lead';
+    (world.actions as ActionModel).semiAuto = (caller) =>
+      caller === 'lead' ? 'full-auto' : undefined; // T5-154: its mode
     await call('end_session', { session: 'one' });
     await expect.poll(() => notices.length).toBe(1);
     sessions.push(entry('s9', 'nine', { folder, branch: 'task-t1-9-z' }));
@@ -950,8 +1020,8 @@ describe('modes (sprint 7.6)', () => {
     await expect.poll(() => notices.length).toBe(2);
     expect(existsSync(folder)).toBe(false);
     expect(hows).toEqual([
-      ['s1', 'semi-auto'],
-      ['s9', 'semi-auto'],
+      ['s1', 'full-auto'],
+      ['s9', 'full-auto'],
     ]);
   });
 
@@ -961,7 +1031,7 @@ describe('modes (sprint 7.6)', () => {
     const scopes: unknown[] = [];
     actions.semiAuto = (_caller, _repo, scope) => {
       scopes.push(scope);
-      return false;
+      return undefined;
     };
     trees.push({ path: `${paths.repo}-one`, branch: 'task-one' } as Worktree);
     await call('end_session', { session: 'one' });

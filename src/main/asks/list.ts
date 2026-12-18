@@ -10,24 +10,27 @@
  * and it is kept a minute as *done*, for the dock, and logged.
  */
 import type { Ask, AskChoice, AskKind, AskRow } from '../../shared/asks';
-import { DONE_KEEP_MS, DONE_SHOWN, type DoneAsk } from '../../shared/modes';
+import { DONE_KEEP_MS, DONE_SHOWN, type BatchMode, type DoneAsk } from '../../shared/modes';
 
 /** At most this many asks wait from one session: a session can't bury the bar. */
 export const MAX_ASKS_PER_SESSION = 5;
 
-/** Sprint 7.6 (P4): how an ask came to run: the user's *Confirm*, or a semi-auto batch's lead's ask with none. */
-export type AskHow = 'confirmed' | 'semi-auto';
+/**
+ * Sprint 7.6 (P4): how an ask came to run: the user's *Confirm*, or with none, by the mode of the lead's batch that
+ * covered it. T5-154: the batch's own mode, so a full-auto batch's outcomes say full-auto (class `mode-wording`).
+ */
+export type AskHow = 'confirmed' | BatchMode;
 
-/** How an outcome opens, by how its ask ran (P4): the caller reads which. */
+/** How an outcome opens, by how its ask ran (P4): the caller reads which, and the batch's mode (T5-154). */
 export function ranBy(how: AskHow = 'confirmed'): string {
   return how === 'confirmed'
     ? 'The user confirmed'
-    : "Ran with no Confirm (your batch is semi-auto, by the user's tick at its start)";
+    : `Ran with no Confirm (your batch is ${how}, by the user's choice at its start)`;
 }
 
 /** T5-104: what ended a session an ask ended, for its *Activity* line ("Session ended: …"), by how the ask ran. */
 export function endCause(how: AskHow = 'confirmed'): string {
-  return how === 'confirmed' ? 'a confirmed ask' : "a semi-auto lead's ask";
+  return how === 'confirmed' ? 'a confirmed ask' : `a ${how} lead's ask`;
 }
 
 /**
@@ -62,8 +65,11 @@ export interface AskWorld {
   changed(asks: readonly Ask[]): void;
   /** A notice from Canopy to the caller, through the message log (sprint 5.6). */
   notify(sessionId: string, text: string): Promise<void>;
-  /** Sprint 7.6 (P4): an ask ran with no *Confirm*; the *done* list as it now stands, newest last. */
-  ran?(done: DoneAsk, all: readonly DoneAsk[]): void;
+  /**
+   * Sprint 7.6 (P4): an ask ran with no *Confirm*; the *done* list as it now stands, newest last, and the mode of the
+   * batch that covered it (T5-154).
+   */
+  ran?(done: DoneAsk, all: readonly DoneAsk[], mode: BatchMode): void;
 }
 
 /** What `add` answers: the ask, or why it wasn't made. */
@@ -116,11 +122,11 @@ export class AskList {
   }
 
   /**
-   * Sprint 7.6 (P4): an ask the caller's semi-auto batch covers, run now with no *Confirm*: every row and choice on, as
+   * Sprint 7.6 (P4): an ask the caller's semi-auto (or full-auto) batch covers, run now with no *Confirm*: every row and choice on, as
    * the user's tick at the batch's start said, and nothing waits in the window. Its caller is told the outcome as after
-   * a *Confirm*, and it is kept a minute as *done*. Resolves once it ran.
+   * a *Confirm*, and it is kept a minute as *done*. Resolves once it ran. `mode` the batch's that covers it (T5-154).
    */
-  async run(caller: Ask['caller'], spec: AskSpec): Promise<DoneAsk> {
+  async run(caller: Ask['caller'], spec: AskSpec, mode: BatchMode): Promise<DoneAsk> {
     const ask = this.#make(caller, spec);
     const on = new Set([
       ...ask.choices.map((c) => c.id),
@@ -128,9 +134,9 @@ export class AskList {
     ]);
     let outcome: string | undefined;
     try {
-      outcome = await spec.act(on, 'semi-auto');
+      outcome = await spec.act(on, mode);
     } catch (error: unknown) {
-      outcome = `${ranBy('semi-auto')}: "${ask.title}" failed: ${error instanceof Error ? error.message : String(error)}`;
+      outcome = `${ranBy(mode)}: "${ask.title}" failed: ${error instanceof Error ? error.message : String(error)}`;
     }
     const done: DoneAsk = {
       id: ask.id,
@@ -145,7 +151,7 @@ export class AskList {
     this.#done = [...this.#done.filter((d) => now - d.at < DONE_KEEP_MS), done].slice(
       -DONE_SHOWN * 20,
     );
-    this.world.ran?.(done, this.#done);
+    this.world.ran?.(done, this.#done, mode);
     if (outcome !== undefined) await this.#tell(ask, outcome);
     return done;
   }

@@ -243,7 +243,14 @@ describe('run: an ask with no Confirm (sprint 7.6, P4)', () => {
   it('runs at once with every row and choice on, keeps nothing waiting, and tells the caller', async () => {
     const w = world();
     const ran: DoneAsk[][] = [];
-    const asks = new AskList({ ...w.world, ran: (_d, all) => ran.push([...all]) });
+    const modes: unknown[] = [];
+    const asks = new AskList({
+      ...w.world,
+      ran: (_d, all, mode) => {
+        ran.push([...all]);
+        modes.push(mode);
+      },
+    });
     const act = vi.fn<AskAction>(() => Promise.resolve('Ran: removed.'));
     const done = await asks.run(
       CALLER,
@@ -261,8 +268,11 @@ describe('run: an ask with no Confirm (sprint 7.6, P4)', () => {
           { id: 'row-2', title: 'b', details: [], choices: [] },
         ],
       }),
+      'full-auto',
     );
-    expect(act).toHaveBeenCalledWith(new Set(['c', 'row-1', 'row-1:x', 'row-2']), 'semi-auto');
+    // T5-154: the ask runs, and is told on, in the batch's own mode.
+    expect(act).toHaveBeenCalledWith(new Set(['c', 'row-1', 'row-1:x', 'row-2']), 'full-auto');
+    expect(modes).toEqual(['full-auto']);
     expect(asks.list()).toEqual([]);
     expect(w.lists).toEqual([]);
     expect(w.notices).toEqual([['s1', 'Ran: removed.']]);
@@ -277,14 +287,17 @@ describe('run: an ask with no Confirm (sprint 7.6, P4)', () => {
     expect(asks.done()).toEqual([done]);
   });
 
-  it('tells the caller of a failure as a semi-auto run', async () => {
+  it('tells the caller of a failure as a run in its batch’s mode (T5-154)', async () => {
     const w = world();
     const asks = new AskList(w.world);
     await asks.run(
       CALLER,
       spec(() => Promise.reject(new Error('dirty'))),
+      'full-auto',
     );
-    expect(w.notices[0]?.[1]).toBe(`${ranBy('semi-auto')}: "End canopy-5.14" failed: dirty`);
+    expect(w.notices[0]?.[1]).toBe(
+      `Ran with no Confirm (your batch is full-auto, by the user's choice at its start): "End canopy-5.14" failed: dirty`,
+    );
   });
 
   it('forgets a done ask after a minute', async () => {
@@ -294,6 +307,7 @@ describe('run: an ask with no Confirm (sprint 7.6, P4)', () => {
     await asks.run(
       CALLER,
       spec(() => Promise.resolve('ok')),
+      'semi-auto',
     );
     now += DONE_KEEP_MS - 1;
     expect(asks.done()).toHaveLength(1);
@@ -333,5 +347,27 @@ describe('run: an ask with no Confirm (sprint 7.6, P4)', () => {
     expect(endCause('semi-auto')).toBe("a semi-auto lead's ask");
     expect(endCause('confirmed')).toBe('a confirmed ask');
     expect(endCause()).toBe('a confirmed ask');
+  });
+
+  // T5-154, the guard of the class `mode-wording`: each text naming a mode takes it from how the ask ran, which is the
+  // batch's own mode; a full-auto batch's never says semi-auto.
+  it('names the batch’s own mode in an outcome’s head and an end’s cause, full-auto too (T5-154)', async () => {
+    for (const mode of ['semi-auto', 'full-auto'] as const) {
+      expect(ranBy(mode)).toBe(
+        `Ran with no Confirm (your batch is ${mode}, by the user's choice at its start)`,
+      );
+      expect(endCause(mode)).toBe(`a ${mode} lead's ask`);
+    }
+    expect(ranBy('full-auto')).not.toContain('semi-auto');
+    expect(endCause('full-auto')).not.toContain('semi-auto');
+    const rows: RowAction[] = [
+      {
+        row: { id: 'row-1', title: 'End x', details: [], choices: [] },
+        act: () => Promise.resolve('ended.'),
+      },
+    ];
+    expect(await actOnRows('End 1 session', rows, new Set(['row-1']), 'full-auto')).toBe(
+      `${ranBy('full-auto')} "End 1 session":\n1. End x: ended.`,
+    );
   });
 });

@@ -25,9 +25,9 @@ import { adoptAsk, type AdoptModel } from '../asks/adopt';
 import type { AskList } from '../asks/list';
 import { itemOf } from '../batch/rule';
 import type { ReportResult, SemiAutoScope } from '../batch/service';
-import { runSemiAuto } from './semi-auto'; // sprint 7.6
+import { mergeIssuesLine, runSemiAuto } from './semi-auto'; // sprint 7.6; T5-155
 import type { DirectoryEntry } from './directory';
-import type { Mode } from '../../shared/modes'; // sprint 7.4
+import type { BatchMode, Mode } from '../../shared/modes'; // sprint 7.4
 import type { ApiRepo, ToolAnswer, ToolDefinition } from './tools';
 
 /** What the tools need of the batch (`BatchService`); sprint 5.24 (P1): the adopt ask's check and act. */
@@ -81,7 +81,8 @@ export interface BatchModel extends AdoptModel {
   ): Promise<{ kind: 'ok'; cars: string[] } | { kind: 'error'; message: string }>;
   /** T5-133: a confirmed start's branches (or items) still starting, not in the batch yet, and its asker. */
   startingOf?(repoPath: string): { lead: string; names: readonly string[] } | undefined;
-  semiAutoCovers?(caller: string, repoPath: string, scope: SemiAutoScope): boolean;
+  /** The batch's mode when it covers the lead's ask, for the texts that name it (T5-154); undefined when not. */
+  semiAutoCovers?(caller: string, repoPath: string, scope: SemiAutoScope): BatchMode | undefined;
   trainReport(
     repoPath: string,
     caller: string,
@@ -321,6 +322,7 @@ async function readBatch(
   // lead picked in the window before its batch is (T5-28), so no session reads an empty batch as a repo with no lead.
   const lead =
     world.batch.leadOf(repo.path) ?? (starting === undefined ? undefined : { id: starting.lead });
+  const mode = world.batch.modeOf?.(repo.path) ?? 'manual';
   const led =
     lead === undefined
       ? {}
@@ -333,7 +335,9 @@ async function readBatch(
             ...(lead.id === caller ? { you: true } : {}),
           },
           // Sprint 7.6 (P6): the batch's mode, the user's tick on its start ask.
-          mode: world.batch.modeOf?.(repo.path) ?? 'manual',
+          mode,
+          // T5-155: a full-auto merge needs the repo's Issues on, said plainly when it's off.
+          ...(mode === 'full-auto' ? { merge: mergeIssuesLine(repo.issues === true) } : {}),
         };
   if (batch === undefined || batch.branches.length === 0) {
     return {
@@ -568,9 +572,9 @@ async function train(
       };
     }
     const who = { sessionId: caller, name, repoPath: me.repoPath };
-    // Sprint 7.6 (P4): the lead's semi-auto batch covers its adoptions: it runs with no *Confirm*.
-    if (batch.semiAutoCovers?.(caller, me.repoPath, { kind: 'adopt' }) === true)
-      return runSemiAuto(asks, who, spec);
+    // Sprint 7.6 (P4): the lead's semi-auto batch covers its adoptions: it runs with no *Confirm*, in its mode (T5-154).
+    const mode = batch.semiAutoCovers?.(caller, me.repoPath, { kind: 'adopt' });
+    if (mode !== undefined) return runSemiAuto(asks, who, spec, mode);
     const added = asks.add(who, spec);
     if (added.kind === 'refused') return { kind: 'error', message: added.reason };
     return {

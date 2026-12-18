@@ -569,18 +569,20 @@ describe('remove_worktree: the ask', () => {
     expect(sh(paths.repo, 'branch', '--list', '--format=%(refname:short)', BRANCH)).toBe(BRANCH);
   });
 
-  it("passes a semi-auto lead's run on to each session it ends, for its *Activity* line (T5-104)", async () => {
+  it("passes a full-auto lead's run on to each session it ends, for its *Activity* line (T5-104, T5-154)", async () => {
     const folder = worktree(true);
     const { w, ended, hows } = world({
       running: () => Promise.resolve([{ id: 's9', name: 'app-t1' }]),
     });
     const spec = await removeAsk(w, { name: 'app', path: paths.repo }, BRANCH);
     if (typeof spec === 'string') throw new Error(spec);
-    const outcome = await spec.act(new Set(), 'semi-auto');
-    expect(outcome?.startsWith(`${ranBy('semi-auto')}: `)).toBe(true);
+    // T5-154: a full-auto lead's, by its own mode.
+    const outcome = await spec.act(new Set(), 'full-auto');
+    expect(outcome?.startsWith(`${ranBy('full-auto')}: `)).toBe(true);
+    expect(outcome).not.toContain('semi-auto');
     expect(existsSync(folder)).toBe(false);
     expect(ended).toEqual(['s9']);
-    expect(hows).toEqual(['semi-auto']);
+    expect(hows).toEqual(['full-auto']);
   });
 
   it('ends the sessions there before it checks again, and refuses with the reason, the sessions staying ended (T5-61)', async () => {

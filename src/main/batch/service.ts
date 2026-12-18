@@ -748,11 +748,17 @@ export class BatchService {
    * Whether a semi-auto batch's lead's ask runs with no *Confirm* (P4): `caller` leads the repo's batch, runs, and the
    * batch is semi-auto, and the ask is about the batch alone: its own branches' worktrees, its workers' sessions (never
    * the lead's own), its workers started again in their worktrees, or `adopt`. Anything else waits for *Confirm*.
+   * T5-154: answers the batch's mode when it covers the ask, for the texts that name it, and undefined when it doesn't.
    */
-  semiAutoCovers(caller: string, repoPath: string, scope: SemiAutoScope): boolean {
+  semiAutoCovers(caller: string, repoPath: string, scope: SemiAutoScope): BatchMode | undefined {
     const train = this.#trains.get(repoPath);
+    const mode = train?.mode;
     // Sprint 7.4 (P3): full-auto covers all that semi-auto does.
-    if (train?.mode === undefined || train.lead !== caller || !this.#runs(caller)) return false;
+    if (mode === undefined || train?.lead !== caller || !this.#runs(caller)) return undefined;
+    return this.#covers(repoPath, train, scope) ? mode : undefined;
+  }
+
+  #covers(repoPath: string, train: KeptTrain, scope: SemiAutoScope): boolean {
     const own = (branch: string | undefined): boolean =>
       branch !== undefined &&
       (branch === train.planBranch ||
@@ -769,7 +775,7 @@ export class BatchService {
           scope.sessionIds.length > 0 &&
           scope.sessionIds.every((id) => {
             const m = members.find((x) => x.sessionId === id);
-            return id !== caller && m?.repoPath === repoPath && own(m.branch);
+            return id !== train.lead && m?.repoPath === repoPath && own(m.branch);
           })
         );
       }
