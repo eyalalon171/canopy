@@ -2,12 +2,12 @@
 sprint: "5.28"
 phase: 5
 title: Skills in any repo — the workflow rules any repo needs moved into the skills, proven in a second repo
-status: planned
+status: in-progress
 planned: 2026-12-18
-opened:
+opened: 2026-12-18
 closed:
 branch: sprint-5.28-skills-any-repo
-base:
+base: main
 depends_on: ["5.27"]
 touches:
   - plugin/reference/conventions.md
@@ -62,6 +62,9 @@ issues: [164]
   the trial repo, `/canopy:task start` and `/canopy:task close` on one task run its check as `pytest` and open its PR
   on GitHub, found from the repo itself, and the transcript shows no `pnpm`, `ci:report` or `e2e/` (read with
   `pnpm transcript`; the brief's *Trial* criterion, first half).
+- [ ] **P7 T5-135, folded in** (the lead's boundary, 2026-12-18): `batch`'s step 5 names the gate to use when the
+  repo's rules name none, worded for any repo, and `sprint-start`'s batch step says when the draft PR opens, as
+  `sprint-close` does; both read again in a fresh read of the changed skills.
 
 ## Testing
 
@@ -81,12 +84,28 @@ issues: [164]
 
 ## Parallel work
 
-- **5.27 record** comes first (`depends_on`), a chain: both edit `conventions.md` and the `task`, `sprint-close`,
-  `batch` and `plan-batch` skills. This branch merges 5.27's pushed head before its *ready*, keeping both, and moves
-  5.27's new rules where P2 says if any read as this repo's.
-- **T5-140's fold** (with T5-138, the `worktree` skill's local files) edits `plugin/skills/worktree/SKILL.md`: when
-  it rides in the same batch, it merges before this branch, which keeps its wording.
-- `CLAUDE.md`: 5.27 adds to *Where things go*; this branch shortens the file after it.
+In Session 1's batch of 2026-12-18 (semi-auto), approved by the user at its start; this branch is 11th, the last of
+the workers, before the lead's `plan-2026-12-18`.
+
+- **Boundary** (the lead's start prompt): the Plan, P1 to P7, and `touches`, with T5-135 folded in (P7). Shortening
+  `docs/workflow.md` and `CLAUDE.md`'s workflow lessons as P3 plans is in scope; `CLAUDE.md`'s product rules stay.
+  P5's trial repo is a throwaway Python repo under the e1 harness's `canopy-e1/`, named with a first letter no other
+  walk repo uses, with a private throwaway GitHub origin made with the user's `gh`; its transcripts stay out of this
+  repo. No roadmap rows on this branch: the 5.28 and T5-135 rows, a Changelog line, the manual check and the
+  follow-ups go to the lead in the end message.
+- **5.27 record** comes first, a chain (`merge_after` 5.27, declared): both edit `conventions.md`, the `task`,
+  `sprint-close`, `batch` and `plan-batch` skills and `CLAUDE.md` → *Where things go*. This branch merges 5.27's pushed
+  head in before its *ready*, keeping both, and moves 5.27's new rules where P2 says if any read as this repo's. 5.27
+  says each push.
+- **T5-140** (with T5-138, the `worktree` skill's local files) edits `plugin/skills/worktree/SKILL.md` first
+  (`merge_after` T5-140, declared): this branch merges its pushed head in and keeps its wording. T5-140 says when.
+- **Stays out of** `src/` but `src/main/workflow-plugin.test.ts`, `e2e/`, `tools/` and the roadmap.
+- **Tests that drive what this reshapes:** `e2e/workflow-plugin.spec.ts` (the plugin passed to a session), run at
+  the close; `src/main/workflow-plugin.test.ts`, which this branch owns in the batch.
+- **Close:** every heavy run through `lockf -k /tmp/canopy-batch-8.lock <command>`, one at a time: `pnpm typecheck`,
+  `pnpm lint`, `pnpm exec prettier --check` and `pnpm exec vitest related --run` on every changed file, then
+  `pnpm e2e e2e/workflow-plugin.spec.ts`; never `pnpm check`, `ci:report` or `ci:local`. Then a push, the draft PR and
+  `gate` with `kind: check` on the pushed head.
 
 ## Open questions
 
@@ -97,6 +116,8 @@ issues: [164]
 
 - 2026-12-18 — planned; seed: the [follow-ups brief](../../research/briefs/followups-design-brief.md), decisions 12
   and 13.
+- 2026-12-18 — opened (planned 2026-12-18), in Session 1's batch; T5-135 folded in as P7 by the lead's boundary;
+  `merge_after` 5.27 and T5-140 declared.
 
 ## Close
 
