@@ -43,6 +43,11 @@ the skills and `plugin/reference/conventions.md`; its sprint file's Log has the 
   `test`, `typecheck`, `lint`, `e2e`, `build` or `dist`, every `vitest` run, the built app's launch and the lead's
   `ci:report --train` go through it (`lockf -k /tmp/canopy-batch-<n>.lock <command>`). In the fourth batch of
   2026-12-13, 28 busy loops beside six workers' checks took the load average past 100 and logged the laptop out.
+- **The trial's type check at each *ready*** (2026-12-18, T5-153) is `pnpm typecheck` on the chained trial's last
+  step, exported to a fresh temporary folder, not a worktree: `git archive <step> | tar -x -C <folder>`, then in it
+  `pnpm install --frozen-lockfile --ignore-scripts` and `pnpm typecheck`, each through the lock, and the folder
+  deleted after. About 15 s in all, and it fails on a planted type error (T5-157's trial). In the batch of
+  2026-12-18, T7-52's removed `BatchDeps.realpath` broke T7-51's test with no text conflict.
 - **A worker's close** (maintainer, 2026-12-14 to 2026-12-17; conventions, *A worker's close in a batch*) is `pnpm typecheck`, `pnpm lint`,
   `pnpm exec prettier --check` and `pnpm exec vitest related --run` on every file it changed, then the e2e specs its
   boundary names (`pnpm e2e e2e/<name>.spec.ts`, no `--`); never `pnpm check`, `ci:report` or `ci:local`. A change to

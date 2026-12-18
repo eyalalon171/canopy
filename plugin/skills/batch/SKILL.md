@@ -153,8 +153,12 @@ hand.
      fix at once, ready or not: most are two blocks added at the same place, to keep both. The train then builds with
      no stop. **Chain the trial as the train merges:** each step a commit of the merged tree with both parents (`git
      commit-tree <tree> -p <previous step> -p <branch>`), never one; with one, git doesn't see an earlier branch a
-     later one already merged in, and names conflicts the train won't meet. A change a trial can't see (a shared type
-     or method whose meaning changed) is found by grepping the other branches for its callers.
+     later one already merged in, and names conflicts the train won't meet. **Then typecheck the chained trial's last
+     step**, with the repo's type checker or compiler, in a throwaway copy of that commit's tree outside the repo's
+     worktrees (its dependencies installed), through the lock: a branch that removes or renames a field, an export or
+     a parameter breaks a sibling's new code with no text conflict, which a merge-tree trial passes on to the gate. A
+     repo with no type checker greps the other branches for each name a branch removes. A change neither sees (a
+     shared type or method whose meaning changed) is found by grepping the other branches for its callers.
    - **A worker's notes for a branch that merges after it go to that branch's session** with `message`, not to the
      lead, who relays nothing.
    - Read the batch with `batch` and `train` (`action: read`) when asked where things stand; a notice already says
@@ -227,20 +231,34 @@ hand.
    else.
    - **A branch that merged another train branch in** (a chain's, or a conflict's fix) **is checked for the host's
      *mergeable* once the branches before it merged** (`gh pr view <n> --json mergeable`): it can have two merge bases
-     with the default branch by then, which git's own merge resolves and the host's may refuse. If it's refused, its
-     worker merges `origin/<default>` in, and the merge goes on only when that commit's tree is the train's for that
-     branch (`git log --first-parent` of the train), with no new gate.
+     with the default branch by then, which git's own merge resolves and the host's may refuse. If it's refused, **the
+     lead pushes the merge commit of the gated tree** onto that branch: the train's step for it (`git log
+     --first-parent` of the train) as its tree, the branch's head and `origin/<default>` as its parents, in that
+     order, titled as the host's own update of a branch titles it (GitHub's `Merge branch '<default>' into
+     <branch>`): `git commit-tree <step>^{tree} -p <head> -p origin/<default> -m <title>`, then `git push origin
+     <commit>:refs/heads/<branch>`, a fast-forward, never a force. Only while `origin/<default>`'s tree is the
+     train's step before it (each earlier one merged as tested); otherwise stop and tell the user. The merge goes on
+     at the new head with no new gate, since its tree is the one gated; in a full-auto batch, whose `merge` stopped
+     there, the lead tells the user. **So a worker merges in only the one branch it must** (the one right before it
+     in a chain, the earlier of a conflict's pair), never every sibling: each sibling merged in adds a merge base.
 
 7. **Clean up.** One `remove_worktrees` ask, with each merged branch deleted (the user's third *Confirm*; in a
-   semi-auto or full-auto batch it runs with none), which ends the workers' sessions.
-   - **First, the files only a worktree has.** List each worktree's ignored files beyond the rebuildable ones
+   semi-auto or full-auto batch it runs with none, unless a row names a changed local copy, below), which ends the
+   workers' sessions.
+   - **First, the files Canopy would refuse.** List each worktree's ignored files beyond the rebuildable ones
      (installed dependencies, build output, caches) and links to the main folder: `git -C <wt> status --porcelain
-     --ignored`, as `/canopy:worktree`'s removal does. Canopy refuses to remove a worktree that has a file the main
-     folder doesn't hold with the same content; one it holds identically is removed with the worktree, named in the
-     ask.
-   - **For each one, ask the user**, in one question where it can: copy it into the main folder (never over a file
-     that's there; check the copy is identical, and the original then goes with the worktree, with no second ask),
-     move it to the Trash, or keep that worktree out of this cleanup.
+     --ignored`, as `/canopy:worktree`'s removal does. **Leave out what Canopy's ask decides itself**: a file the main
+     folder holds with the same content (removed with the worktree, named in the ask's notes), and the local files
+     Canopy compares itself: a top-level `.env*` that git ignores, which each new worktree gets a copy of, and Claude
+     Code's `.claude/settings.local.json`, which an older worktree may hold a copy of. Such a copy that changed here,
+     while the main folder holds its own, is named in the ask, which then waits for the user's *Confirm* in any mode:
+     *Confirm* removes the copy and keeps the main folder's, and *Decline* (or the row unticked) keeps the worktree. An
+     older copy of the local settings, which the main folder's file only grew from since, goes with the worktree, with
+     no ask. What's left is what Canopy refuses: a file the main folder lacks or holds with different content, a local
+     file's copy included when the main folder has none.
+   - **For each of those, ask the user**, in one question where it can: copy it into the main folder (never over a
+     file that's there; check the copy is identical, and the original then goes with the worktree, with no second
+     ask), move it to the Trash, or keep that worktree out of this cleanup. None left → no question.
    - **If Canopy still refuses** a worktree, do the same for the files it names, then ask again.
 
    Then the batch's follow-ups are on the default branch with the lead's own PR, which merged last in the train; the
