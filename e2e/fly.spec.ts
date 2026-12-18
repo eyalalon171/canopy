@@ -24,7 +24,7 @@ import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 
 import type { CanopyApi } from '../src/shared/api';
-import { launchCanopy, SHORT_READS, soon } from './app';
+import { launchCanopy, SHORT_READS, soon, typeLine } from './app';
 
 /** Sprint 7.2: the window's answer calls, as a spec makes them itself, past the window's own checks. */
 type FlyCalls = Pick<CanopyApi, 'flyAnswer' | 'flySendPrompt'>;
@@ -1621,6 +1621,59 @@ test.describe("a message's sender named as the sidebar names it (T7-27, T7-12)",
       writeFileSync(release, '');
       await expect(centre.locator('.fly-turn-open')).toHaveCount(0);
       await expect(centre.locator('.fly-turn .fly-started-label').last()).toHaveText(
+        'From Session 2',
+      );
+      await expect(centre).not.toContainText('Session-2');
+    } finally {
+      await app.close();
+    }
+  });
+
+  test("a dialog a message's turn raised names its sender, Session 2, in the detail and the HUD, while it waits and once answered (T7-53, T7-31)", async () => {
+    const repo = makeRepo('sender-ask-repo');
+    const data = dataWith('data-sender-ask', [repoEntry(repo, 'sender-ask-repo')]);
+    const { app, page } = await launchCanopy({
+      data,
+      pick: repo,
+      claudeConfigDir: join(work, 'claude-config-sender-ask'),
+    });
+    const { session, terminal, flyButton, fly, row, detail } = helpers(page);
+    try {
+      await page.getByRole('button', { name: 'New session in sender-ask-repo' }).click();
+      await soon(terminal('s1')).toContainText('fake agent ready');
+      await page.getByRole('button', { name: 'New session in sender-ask-repo' }).click();
+      await soon(terminal('s2')).toContainText('fake agent ready');
+
+      // Session 2 messages Session 1, whose turn the message starts and asks in: `flyask`'s Bash prompt, answered when
+      // the spec writes the file (the fake's `holdask`).
+      const release = join(work, 'release-sender-ask');
+      const text = `holdask ${release}`;
+      await typeLine(page, 's2', `api message ${JSON.stringify({ to: 'Session 1', text })}`);
+      await soon(terminal('s2')).toContainText('status=delivered');
+      await soon(session('s1')).toHaveAttribute('data-light', 'needs_you');
+
+      // The card: the inbox's Permission row; its detail names who started the turn as main named the sender.
+      await flyButton.click();
+      await fly.getByRole('button', { name: 'Inbox' }).click();
+      await soon(row('Session 1').locator('.fly-pill')).toHaveText('Permission');
+      await row('Session 1').click();
+      await soon(row('Session 1')).toHaveAttribute('aria-pressed', 'true');
+      await soon(detail.locator('.fly-started-label')).toHaveText('From Session 2');
+      await soon(detail).toContainText('touch b3.txt');
+      await expect(detail).not.toContainText('Session-2');
+
+      // The HUD on it: the open turn, waiting, names the same sender over the dialog.
+      await page.keyboard.press('Enter');
+      const centre = fly.getByRole('group', { name: 'HUD' }).locator('.fly-hud-centre');
+      await soon(centre).toHaveAttribute('aria-label', 'Session 1, in the centre');
+      await soon(centre.locator('.fly-turn-open .fly-started-label')).toHaveText('From Session 2');
+      await soon(centre.locator('.fly-hud-card')).toContainText('touch b3.txt');
+
+      // Answered and ended: the turn's row, from *Activity*, names the sender as the window's copy of the log has it.
+      writeFileSync(release, '');
+      await soon(session('s1')).not.toHaveAttribute('data-light', /^(needs_you|working)$/);
+      await soon(centre.locator('.fly-turn-open')).toHaveCount(0);
+      await soon(centre.locator('.fly-turn .fly-started-label').last()).toHaveText(
         'From Session 2',
       );
       await expect(centre).not.toContainText('Session-2');

@@ -14,6 +14,15 @@
  * here `Done with the message: <its first line>`. A message whose text is `hold <path>` keeps its turn working until
  * that file exists (T7-13): a spec's way to act while a message's turn runs, as a real one's 3.9 s allow.
  *
+ * A message whose text is `holdask <path>` raises a dialog in its turn (T7-53, T7-31), as T4-47's walk met one with
+ * the real `claude` (2026-12-16, step 28: a message's turn asked for a Bash command, and *Fly*'s card named its
+ * sender). The turn opens as above, then replays `flyask`'s dialog in the order sprint 7.1's P2 trial measured on
+ * 2.1.346 (sprint 7.1 Log; `pnpm e1 checks`' `fly-permission`): the registry `waiting`, the tool's `PreToolUse`, then
+ * its `PermissionRequest` 0 to 10 ms later, each with the turn's `prompt_id` and `flyask`'s payload (cut to what Fly
+ * reads, `src/main/agents/claude/fly.fixture.json`). It waits until that file exists, the spec's stand-in for the
+ * user's *Allow* in the terminal, then goes `busy` with the tool's `PostToolUse`, as the fake's `allow` and its answer
+ * hook do, and ends as above. Canopy's answering hook isn't run here: a spec answers this dialog by the file only.
+ *
  * Usage: node inbox.ts <socket> <session id> <claude's pid> <registry folder> <hook command>
  */
 import { spawn } from 'node:child_process';
@@ -70,6 +79,37 @@ async function held(text: string): Promise<void> {
   while (!existsSync(path)) await sleep(50);
 }
 
+/** `flyask`'s Bash command and the suggestions its prompt offers (the fake's `claude`, sprint 7.1). */
+const ASK = {
+  tool_name: 'Bash',
+  tool_input: { command: 'touch b3.txt', description: 'Create empty file b3.txt' },
+};
+const SUGGESTIONS = [
+  {
+    type: 'addRules',
+    rules: [{ toolName: 'Bash', ruleContent: 'touch:*' }],
+    behavior: 'allow',
+    destination: 'session',
+  },
+  { type: 'setMode', mode: 'acceptEdits', destination: 'session' },
+];
+
+/** `holdask <path>`: `flyask`'s dialog in the message's turn, answered when the spec writes that file (T7-53). */
+async function asked(text: string, promptId: string): Promise<void> {
+  const path = /^holdask (\/\S+)$/.exec(text)?.[1];
+  if (path === undefined) return;
+  status('waiting');
+  await hook('PreToolUse', { prompt_id: promptId, ...ASK });
+  await hook('PermissionRequest', {
+    prompt_id: promptId,
+    ...ASK,
+    permission_suggestions: SUGGESTIONS,
+  });
+  while (!existsSync(path)) await sleep(50);
+  status('busy');
+  await hook('PostToolUse', { prompt_id: promptId, tool_name: 'Bash' });
+}
+
 async function turn(line: string): Promise<void> {
   let post: { from?: string; message?: { content?: string } };
   try {
@@ -91,6 +131,7 @@ async function turn(line: string): Promise<void> {
   const promptId = `fake-message-${pid}-${String(prompts)}`;
   await hook('UserPromptSubmit', { prompt: content, prompt_id: promptId });
   await sleep(300);
+  await asked(preview(content), promptId);
   await held(preview(content));
   status('idle');
   await hook('Stop', {

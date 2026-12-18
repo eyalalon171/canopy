@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { MessageEntry } from './api';
-import { messageSender } from './message-sender';
+import { APP_NAME, knownSenders, senderName } from './message-sender';
 
 function entry(
   id: string,
@@ -20,22 +20,57 @@ function entry(
   };
 }
 
-describe('messageSender (T7-27)', () => {
+describe('senderName (T7-27, T7-53)', () => {
+  const log = [
+    entry('m1', 'Session 2', 's1', { at: 1, settledAt: 2 }),
+    entry('m2', 'Session-2', 's1', { at: 5, settledAt: 6 }),
+    entry('m3', 'Session 3', 's1', { status: 'held' }),
+    entry('m4', 'Session 4', 's9'),
+  ];
+  const by = (handle: string, receiverId: string, l: Iterable<MessageEntry> = log) =>
+    senderName(handle, { log: l, receiverId });
+
   it('names the sender as the log did, from the newest message delivered to the receiver under that handle', () => {
-    const log = [
-      entry('m1', 'Session 2', 's1', { at: 1, settledAt: 2 }),
-      entry('m2', 'Session-2', 's1', { at: 5, settledAt: 6 }),
-      entry('m3', 'Session 3', 's1', { status: 'held' }),
-      entry('m4', 'Session 4', 's9'),
+    expect(by('Session-2', 's1')).toBe('Session-2');
+    expect(by('Session-2', 's1', [...log].reverse())).toBe('Session-2');
+    expect(by('Session-2', 's1', log.slice(0, 1))).toBe('Session 2');
+    expect(by('Session-4', 's9', new Map(log.map((e) => [e.id, e])).values())).toBe('Session 4');
+  });
+
+  it('guesses nothing from a message not delivered, or delivered to another session: the handle as it came', () => {
+    expect(by('Session-3', 's1')).toBe('Session-3');
+    expect(by('Session-4', 's1')).toBe('Session-4');
+    expect(senderName('Session-2', { log })).toBe('Session-2');
+  });
+
+  it("names the app's notices as the app, the log first, then the names the caller knows", () => {
+    expect(senderName('the-Canopy-app')).toBe(APP_NAME);
+    expect(by('the-Canopy-app', 's1', [entry('n1', APP_NAME, 's1')])).toBe(APP_NAME);
+    const known = new Map([['Session-2', 'Session 2']]);
+    expect(senderName('Session-2', { known })).toBe('Session 2');
+    expect(senderName('Session-2', { log, receiverId: 's1', known })).toBe('Session-2');
+    expect(senderName('Gone-1', { log, receiverId: 's1', known })).toBe('Gone-1');
+  });
+
+  it('gives a name it gave back as it was, so main and the window name one sender alike', () => {
+    const named = [entry('m1', 'Session 2', 's1'), entry('m5', 'lead', 's1')];
+    for (const handle of ['Session-2', 'the-Canopy-app', 'lead', 'Gone-1']) {
+      const once = by(handle, 's1', named);
+      expect(by(once, 's1', named)).toBe(once);
+      expect(senderName(once, { known: new Map([['Session-2', 'Session 2']]) })).toBe(once);
+    }
+  });
+});
+
+describe('knownSenders (T5-130)', () => {
+  it('knows the newest name the rows give a handle, whatever their order', () => {
+    const rows = [
+      { at: 20, sessionName: 'loop:sender' },
+      { at: 10, sessionName: 'loop sender' },
+      { at: 30 },
     ];
-    expect(messageSender(log, 's1', 'Session-2')).toBe('Session-2');
-    expect(messageSender([...log].reverse(), 's1', 'Session-2')).toBe('Session-2');
-    expect(messageSender(log.slice(0, 1), 's1', 'Session-2')).toBe('Session 2');
-    // Not delivered, delivered to another session, or never sent: nothing is guessed.
-    expect(messageSender(log, 's1', 'Session-3')).toBeUndefined();
-    expect(messageSender(log, 's1', 'Session-4')).toBeUndefined();
-    expect(messageSender(new Map(log.map((e) => [e.id, e])).values(), 's9', 'Session-4')).toBe(
-      'Session 4',
-    );
+    expect(knownSenders(rows).get('loop-sender')).toBe('loop:sender');
+    expect(knownSenders([...rows].reverse()).get('loop-sender')).toBe('loop:sender');
+    expect(knownSenders(rows).size).toBe(1);
   });
 });

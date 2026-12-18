@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import type { TurnRecord } from '../../shared/activity';
 import type { MessageEntry } from '../../shared/api';
 import type { FlyLine } from '../../shared/fly';
-import { messageSender } from '../../shared/message-sender';
-import { FlyFeed, senderName, turnText } from './feed';
+import { senderName } from '../../shared/message-sender';
+import { FlyFeed, turnText } from './feed';
 
 function turn(id: string, extra: Partial<TurnRecord> = {}): TurnRecord {
   return {
@@ -198,7 +198,7 @@ describe('FlyFeed (sprint 7.1, P6)', () => {
     const f = new FlyFeed({
       added: () => undefined,
       session: () => undefined,
-      sender: (receiverId, handle) => messageSender(log, receiverId, handle),
+      sender: (receiverId, handle) => senderName(handle, { log, receiverId }),
     });
     f.turn('s1', turn('t1', { from: 'message', sender: 'Session-2' }));
     expect(f.lines()[0]?.sender).toBe('Session 2');
