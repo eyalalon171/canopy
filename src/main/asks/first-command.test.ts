@@ -6,6 +6,8 @@ import {
   FirstCommands,
   type FirstCommandWorld,
 } from './first-command';
+import { TYPE_PIECE_CHARS, typePrompt } from '../agents/claude/typing'; // T5-143
+import { PROMPT_MAX_BYTES, promptProblem } from './start-session'; // T5-143
 
 function world() {
   const typed: [string, string][] = [];
@@ -125,6 +127,71 @@ describe('FirstCommands: a skipped setup (T5-63)', () => {
     ).toBe(
       'app-5.2 had its setup script skipped by the user in `/repos/app-5.2`; its first command was typed, not sent.',
     );
+  });
+});
+
+// T5-143 (the class `typed-prompt`): a failed or skipped setup types the first command on purpose, for the user to send
+// once they fixed the worktree. Pinned here with the adapter's own typing, as main wires it; e1's `prompt-typed` reads
+// the same typing in a real `claude`'s input box.
+describe('FirstCommands: the typed path, with the adapter’s typing (T5-143)', () => {
+  /** The longest first command an ask takes: one line of 8 KiB. */
+  const longest =
+    'word '.repeat(Math.ceil(PROMPT_MAX_BYTES / 5)).slice(0, PROMPT_MAX_BYTES - 3) + 'end';
+
+  function typedWorld() {
+    const written: [string, string][] = [];
+    const launched: [string, string | undefined][] = [];
+    const w: FirstCommandWorld = {
+      launch: (id, prompt) => {
+        launched.push([id, prompt]);
+        return true;
+      },
+      whenReady: () => Promise.resolve(true),
+      typeInto: (id, text) =>
+        typePrompt(
+          (data) => {
+            written.push([id, data]);
+            return true;
+          },
+          text,
+          { wait: () => Promise.resolve() },
+        ),
+    };
+    return { w, written, launched };
+  }
+
+  it('takes the longest prompt an ask allows, which is one line', () => {
+    expect(Buffer.byteLength(longest)).toBe(PROMPT_MAX_BYTES);
+    expect(promptProblem(longest)).toBeUndefined();
+  });
+
+  it('types it in pieces of at most 128 characters, whole, with no Enter or line break, after a failed or skipped setup', async () => {
+    for (const end of ['failed', 'skipped'] as const) {
+      const t = typedWorld();
+      const commands = new FirstCommands(t.w);
+      commands.setupRuns('s');
+      const outcome = commands.send('s', longest);
+      if (end === 'failed') commands.setupEnded('s', 1);
+      else commands.setupSkipped('s');
+      expect((await outcome).kind).toBe(end === 'failed' ? 'setup-failed' : 'setup-skipped');
+      expect(t.launched).toEqual([['s', undefined]]);
+      const pieces = t.written.map(([, data]) => data);
+      expect(pieces).toHaveLength(Math.ceil(PROMPT_MAX_BYTES / TYPE_PIECE_CHARS));
+      expect(pieces.every((p) => p.length <= TYPE_PIECE_CHARS)).toBe(true);
+      expect(pieces.join('')).toBe(longest);
+      expect(pieces.some((p) => /[\r\n]/.test(p))).toBe(false);
+    }
+  });
+
+  it('types nothing when the setup passed: the prompt is the launch’s own', async () => {
+    const t = typedWorld();
+    const commands = new FirstCommands(t.w);
+    commands.setupRuns('s');
+    const outcome = commands.send('s', longest);
+    commands.setupEnded('s', 0);
+    expect(await outcome).toEqual({ kind: 'sent' });
+    expect(t.launched).toEqual([['s', longest]]);
+    expect(t.written).toEqual([]);
   });
 });
 
