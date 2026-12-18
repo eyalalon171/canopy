@@ -25,6 +25,13 @@ If your Node is another version, a version manager that reads `.nvmrc` gives thi
 [fnm](https://github.com/Schniz/fnm) (`fnm install && fnm use`, and `fnm env --use-on-cd` in your shell profile to
 switch on `cd`) or [nvm](https://github.com/nvm-sh/nvm) (`nvm install`). Then `corepack enable` provides the pinned
 pnpm. Node 25 and later no longer ship Corepack; without it, `npm install -g pnpm@<version in packageManager>`.
+With pnpm installed and no version manager, pnpm's own download gives one shell `.nvmrc`'s Node, leaving your default
+`node` and pnpm's global settings as they are (its folder's `bin` must be on `PATH` before `pnpm env use` will run):
+
+```bash
+export PNPM_HOME="${TMPDIR:-/tmp}/pnpm-node$(cat .nvmrc)" PATH="${TMPDIR:-/tmp}/pnpm-node$(cat .nvmrc)/bin:$PATH"
+pnpm env use --global "$(cat .nvmrc)"
+```
 
 ```bash
 pnpm install    # also downloads Electron's binary (Electron 45 no longer does on install)
@@ -59,10 +66,10 @@ GitHub's macOS runners are scarce, so the end-to-end test runs on macOS for a pu
 fails while the code is right is a bug in the test, worth an issue.
 
 The maintainer's own pull requests, from branches of this repo, are checked on the maintainer's machine instead:
-`pnpm ci:report` runs `pnpm check` and `pnpm e2e` in a throwaway clone with its own install and a scrubbed
-environment, and `pnpm check` in a new Ubuntu container (Docker), on the pushed head, and posts each result to that
-commit as the `ci:local (macOS)` and `ci:local (Linux)` statuses, naming the tree it checked. When only Markdown
-changed since the last tree that passed, it runs `pnpm check` alone and posts both. Posting needs write access to the
+`pnpm ci:report` runs `pnpm check` and `pnpm e2e` on a Mac, in a throwaway clone of the pushed head with its own
+install and a scrubbed environment, and posts the result to that commit as the `ci:local (macOS)` status, naming the
+tree it checked. When only Markdown changed since the last tree that passed, it runs `pnpm check` alone. It wants
+`.nvmrc`'s Node major exactly, and refuses another, printing the commands above. Posting needs write access to the
 repo; `pnpm ci:report --no-post` runs the same and posts nothing. A push to `main` whose tree the gate checked runs
 nothing on GitHub; any other push to `main` runs the Ubuntu check.
 

@@ -10,9 +10,6 @@ import { sh, useTempRepo } from '../src/main/test-git';
 import {
   describe,
   formatDuration,
-  LINUX_CACHE_DIR,
-  LINUX_SCRIPT,
-  LINUX_STORE_DIR,
   lockRefusal,
   markdownOnly,
   passedHead,
@@ -23,17 +20,17 @@ import {
   parseArgs,
   parseLsRemote,
   parseTrain,
-  planOf,
   prefixer,
-  runOverlapped,
+  runMac,
   TRAIN_SUBJECT,
   trainRefusal,
   refusal,
   type Outcome,
   scrubbedEnv,
   shortcutNote,
-  statusContext,
+  STATUS_CONTEXT,
   treeMark,
+  USAGE,
   type TreeState,
 } from './ci-report';
 
@@ -73,9 +70,14 @@ group('parseLsRemote', () => {
 });
 
 group('the status', () => {
-  it('names where it ran', () => {
-    expect(statusContext('darwin')).toBe('ci:local (macOS)');
-    expect(statusContext('linux')).toBe('ci:local (Linux)');
+  it('names where it ran: this Mac alone since T4-88', () => {
+    expect(STATUS_CONTEXT).toBe('ci:local (macOS)');
+  });
+
+  it('is the status ci.yml skips a push to main on (T4-88)', () => {
+    const ci = readFileSync(join(process.cwd(), '.github/workflows/ci.yml'), 'utf8');
+    expect(ci).toContain(`select(.context == \\"${STATUS_CONTEXT}\\" and .state == \\"success\\"`);
+    expect(ci).not.toContain('ci:local (Linux)');
   });
 
   it('says how long the run took', () => {
@@ -88,8 +90,8 @@ group('the status', () => {
     expect(describe('success', 'pnpm ci:local', '4m12s, macOS arm64')).toBe(
       'pnpm ci:local passed (4m12s, macOS arm64)',
     );
-    expect(describe('failure', 'pnpm check', '1m02s, Linux amd64 (Docker)')).toBe(
-      'pnpm check failed (1m02s, Linux amd64 (Docker))',
+    expect(describe('failure', 'pnpm check', '1m02s, macOS arm64')).toBe(
+      'pnpm check failed (1m02s, macOS arm64)',
     );
     expect(describe('error', 'pnpm check', 'x'.repeat(200))).toHaveLength(140);
   });
@@ -97,13 +99,13 @@ group('the status', () => {
   it('names the tree it checked before the detail, so a cut never takes it (sprint 4.4, P3)', () => {
     const tree = '0123456789abcdef0123456789abcdef01234567';
     expect(treeMark(tree)).toBe('tree 0123456789ab');
-    expect(describe('success', 'pnpm check', '3m02s, Linux arm64 (Docker)', tree)).toBe(
-      'pnpm check passed, tree 0123456789ab (3m02s, Linux arm64 (Docker))',
+    expect(describe('success', 'pnpm check', '3m02s, macOS arm64', tree)).toBe(
+      'pnpm check passed, tree 0123456789ab (3m02s, macOS arm64)',
     );
     const long = describe('failure', 'pnpm check and pnpm e2e', 'x'.repeat(200), tree);
     expect(long).toHaveLength(140);
     expect(long).toContain('tree 0123456789ab');
-    // What ci.yml's push check looks for in a `ci:local (Linux)` success.
+    // What ci.yml's push check looks for in a `ci:local (macOS)` success.
     expect(describe('success', 'pnpm check', 'x', tree)).toContain(`tree ${tree.slice(0, 12)}`);
   });
 });
@@ -121,7 +123,7 @@ group('a Markdown-only change (sprint 4.4, P5)', () => {
     expect(markdownOnly(['tools/e1-harness/README.md'])).toBe(false);
   });
 
-  it('counts a tree as passed only when both statuses passed on it', () => {
+  it('counts a tree as passed when ci:local (macOS) passed on it, Linux or not (T4-88)', () => {
     const tree = 'b'.repeat(40);
     const linux = {
       context: 'ci:local (Linux)',
@@ -133,13 +135,15 @@ group('a Markdown-only change (sprint 4.4, P5)', () => {
       state: 'success',
       description: `pnpm check and pnpm e2e passed, ${treeMark(tree)} (8m)`,
     };
+    expect(passedOn([mac], tree)).toBe(true);
+    // A gate from before T4-88 posted both; its Linux status is neither needed nor enough.
     expect(passedOn([linux, mac], tree)).toBe(true);
     expect(passedOn([linux], tree)).toBe(false);
-    expect(passedOn([linux, { ...mac, state: 'failure' }], tree)).toBe(false);
-    expect(passedOn([linux, mac], 'c'.repeat(40))).toBe(false);
+    expect(passedOn([{ ...mac, state: 'failure' }], tree)).toBe(false);
+    expect(passedOn([mac], 'c'.repeat(40))).toBe(false);
     // A status from before sprint 4.4 names no tree.
     expect(
-      passedOn([linux, { ...mac, description: 'pnpm ci:local passed (8m18s, macOS arm64)' }], tree),
+      passedOn([{ ...mac, description: 'pnpm ci:local passed (8m18s, macOS arm64)' }], tree),
     ).toBe(false);
   });
 });
@@ -151,8 +155,20 @@ group('nodeRefusal', () => {
   });
 
   it('refuses another major, or an .nvmrc with none', () => {
-    expect(nodeRefusal('24\n', 'v22.11.0')).toBe('node is v22.11.0, and .nvmrc wants 24');
+    expect(nodeRefusal('24\n', 'v25.2.1')).toMatch(/^node is v25\.2\.1, and \.nvmrc wants 24\./);
     expect(nodeRefusal('lts/*', 'v24.23.0')).toMatch(/names no major version/);
+  });
+
+  it("names a command that gets .nvmrc's Node for this shell alone (T4-79)", () => {
+    const lines = (nodeRefusal('22\n', 'v25.2.1') ?? '').split('\n');
+    // A scratch PNPM_HOME, its bin on PATH (pnpm env use refuses without it), and pnpm's own download of that major:
+    // the default node and pnpm's global settings stay as they are.
+    expect(lines).toContain(
+      '  export PNPM_HOME="${TMPDIR:-/tmp}/pnpm-node22" PATH="${TMPDIR:-/tmp}/pnpm-node22/bin:$PATH"',
+    );
+    expect(lines).toContain('  pnpm env use --global 22');
+    expect(lines[0]).toContain('for this shell alone');
+    expect(lines.at(-1)).toBe('then pnpm ci:report again, in the same shell.');
   });
 });
 
@@ -199,246 +215,133 @@ group('lockRefusal', () => {
 });
 
 group('parseArgs', () => {
-  it('runs macOS and Linux by default on a Mac, Linux only elsewhere', () => {
-    expect(parseArgs([], 'darwin', 'x64')).toEqual({
+  it('runs on a Mac with nothing to choose', () => {
+    expect(parseArgs([], 'darwin')).toEqual({
       train: false,
       full: false,
       dryRun: false,
       noPost: false,
-      macos: true,
-      linux: true,
-      linuxE2e: false,
-      linuxPlatform: 'amd64',
+      help: false,
     });
-    expect(parseArgs([], 'linux', 'x64')).toMatchObject({ macos: false, linux: true });
+    expect(parseArgs(['--full'], 'darwin')).toMatchObject({ full: true });
+    expect(parseArgs(['--dry-run'], 'darwin')).toMatchObject({ dryRun: true, noPost: true });
+    expect(parseArgs(['--no-post'], 'darwin')).toMatchObject({ dryRun: false, noPost: true });
   });
 
-  it("runs the container on this machine's CPU: arm64 natively on Apple silicon (sprint 4.4, P4)", () => {
-    expect(parseArgs([], 'darwin', 'arm64')).toMatchObject({ linuxPlatform: 'arm64' });
-    expect(parseArgs([], 'darwin', 'x64')).toMatchObject({ linuxPlatform: 'amd64' });
-    expect(parseArgs([], 'linux', 'arm64')).toMatchObject({ linuxPlatform: 'arm64' });
-    expect(parseArgs(['--linux-platform', 'amd64'], 'darwin', 'arm64')).toMatchObject({
-      linuxPlatform: 'amd64',
-    });
-    expect(parseArgs(['--full'], 'darwin', 'arm64')).toMatchObject({ full: true });
-  });
-
-  it('takes --only, --linux-platform, --linux-e2e and the no-post flags', () => {
-    expect(parseArgs(['--only', 'macos'], 'darwin', 'x64')).toMatchObject({
-      macos: true,
-      linux: false,
-    });
-    expect(parseArgs(['--only', 'linux', '--linux-e2e'], 'darwin', 'x64')).toMatchObject({
-      macos: false,
-      linux: true,
-      linuxE2e: true,
-    });
-    expect(parseArgs(['--linux-platform', 'arm64'], 'darwin', 'x64')).toMatchObject({
-      linuxPlatform: 'arm64',
-    });
-    expect(parseArgs(['--dry-run'], 'darwin', 'x64')).toMatchObject({ dryRun: true, noPost: true });
-    expect(parseArgs(['--no-post'], 'darwin', 'x64')).toMatchObject({
-      dryRun: false,
-      noPost: true,
-    });
-  });
-
-  it('refuses what it would get wrong', () => {
-    expect(parseArgs(['--only', 'windows'], 'darwin', 'x64')).toBe('--only takes macos or linux');
-    expect(parseArgs(['--only'], 'darwin', 'x64')).toBe('--only needs a value');
-    expect(parseArgs(['--only', 'macos'], 'linux', 'x64')).toBe('macOS runs only on a Mac');
-    expect(parseArgs(['--only', 'macos', '--linux-e2e'], 'darwin', 'x64')).toBe(
-      '--linux-e2e needs the Linux run',
+  it('refuses to run anywhere else, its Linux half gone (T4-88), but still prints its help', () => {
+    expect(parseArgs([], 'linux')).toBe(
+      'ci:report runs only on a Mac: its Linux half went in T4-88',
     );
-    expect(parseArgs(['--linux-platform', 'riscv64'], 'darwin', 'x64')).toMatch(/amd64 or arm64/);
-    expect(parseArgs(['--force'], 'darwin', 'x64')).toBe('unknown argument --force');
+    expect(parseArgs(['--help'], 'linux')).toMatchObject({ help: true });
+  });
+
+  it("refuses the Linux half's options, saying where they went (T4-88)", () => {
+    for (const flag of ['--only', '--linux-platform', '--linux-e2e']) {
+      expect(parseArgs([flag], 'darwin')).toBe(
+        `${flag} went with the Linux half (T4-88): ci:report runs on this Mac alone`,
+      );
+    }
+    expect(parseArgs(['--force'], 'darwin')).toBe('unknown argument --force');
+  });
+
+  it('names every option it takes in its help', () => {
+    for (const flag of ['--train', '--full', '--dry-run', '--no-post', '--help']) {
+      expect(parseArgs([flag], 'darwin')).not.toBeTypeOf('string');
+      expect(USAGE).toContain(flag);
+    }
+    expect(USAGE).not.toMatch(/linux|--only/i);
   });
 });
 
-group('LINUX_SCRIPT', () => {
-  it('stops at the first failing step, and installs from the lockfile only', () => {
-    const lines = LINUX_SCRIPT.split('\n');
-    expect(lines[0]).toBe('set -e');
-    expect(lines).toContain(
-      `pnpm install --frozen-lockfile --prefer-offline --store-dir ${LINUX_STORE_DIR}`,
-    );
-    expect(lines.indexOf('pnpm check')).toBeGreaterThan(lines.indexOf('cd work'));
-  });
-
-  it("keeps pnpm's store in the cache volume, so a second run downloads nothing (T4-10)", () => {
-    expect(LINUX_STORE_DIR.startsWith(`${LINUX_CACHE_DIR}/`)).toBe(true);
-  });
-});
-
-group('the overlap (T4-13)', () => {
-  /** A promise settled from outside, to hold a run until the test lets it end. */
-  function deferred<T>(): { promise: Promise<T>; settle: (value: T) => void } {
-    let settle: (value: T) => void = () => undefined;
-    const promise = new Promise<T>((resolve) => {
-      settle = resolve;
-    });
-    return { promise, settle };
-  }
+group('the Mac run', () => {
   const passed: Outcome = { state: 'success', detail: '1s, here' };
   const failed: Outcome = { state: 'failure', detail: '1s, here' };
-  /** Lets every settled promise's callbacks run. */
-  const flush = (): Promise<void> =>
-    new Promise((resolve) => {
-      setImmediate(resolve);
-    });
+  const checkPassed: Outcome = { state: 'success', detail: 'check only' };
 
-  /** A macOS run and a Linux run held by the test, logging each step's start and each report. */
-  function fakes() {
+  /** A Mac run whose steps end as given, logging each step and the cleanup. */
+  function fake(prepare: () => Promise<Outcome | undefined>, e2e: () => Promise<Outcome>) {
     const log: string[] = [];
-    const linux = deferred<Outcome>();
-    const prepare = deferred<Outcome | undefined>();
-    const e2e = deferred<Outcome>();
-    const mac: MacRun = {
+    const run: MacRun = {
       prepare: () => {
-        log.push('mac prepare');
-        return prepare.promise;
+        log.push('prepare');
+        return prepare();
       },
       e2e: () => {
-        log.push('mac e2e');
-        return e2e.promise;
+        log.push('e2e');
+        return e2e();
       },
       cleanup: () => {
-        log.push('mac cleanup');
+        log.push('cleanup');
       },
     };
-    const runLinux = (): Promise<Outcome> => {
-      log.push('linux');
-      return linux.promise;
-    };
-    const report = (which: string, outcome: Outcome): Promise<void> => {
-      log.push(`report ${which} ${outcome.state}`);
-      return Promise.resolve();
-    };
-    return { log, linux, prepare, e2e, mac, runLinux, report };
+    return { log, run };
   }
 
-  it("runs macOS's install and check beside Linux, and its e2e tests only once Linux has finished", async () => {
-    const f = fakes();
-    const done = runOverlapped({ macos: f.mac, linux: f.runLinux }, f.report);
-    await flush();
-    expect(f.log).toEqual(['linux', 'mac prepare']);
-    f.prepare.settle(undefined);
-    await flush();
-    expect(f.log).toEqual(['linux', 'mac prepare']); // still waiting for Linux
-    f.linux.settle(failed);
-    await flush();
-    expect(f.log).toEqual(['linux', 'mac prepare', 'report linux failure', 'mac e2e']);
-    f.e2e.settle(passed);
-    expect(await done).toBe(false);
-    expect(f.log.slice(4)).toEqual(['mac cleanup', 'report macos success']);
-  });
-
-  it('starts the e2e tests once Linux has finished, when Linux ends before the check', async () => {
-    const f = fakes();
-    const done = runOverlapped({ macos: f.mac, linux: f.runLinux }, f.report);
-    f.linux.settle(passed);
-    await flush();
-    expect(f.log).toEqual(['linux', 'mac prepare', 'report linux success']);
-    f.prepare.settle(undefined);
-    await flush();
-    expect(f.log.at(-1)).toBe('mac e2e');
-    f.e2e.settle(passed);
-    expect(await done).toBe(true);
-  });
-
-  it('reports a failed install or check at once, runs no e2e tests, and still waits for Linux', async () => {
-    const f = fakes();
-    let finished = false;
-    const done = runOverlapped({ macos: f.mac, linux: f.runLinux }, f.report).then((ok) => {
-      finished = true;
-      return ok;
-    });
-    f.prepare.settle(failed);
-    await flush();
-    expect(f.log).toEqual(['linux', 'mac prepare', 'mac cleanup', 'report macos failure']);
-    expect(finished).toBe(false);
-    f.linux.settle(passed);
-    expect(await done).toBe(false);
-    expect(f.log).not.toContain('mac e2e');
-  });
-
-  it('runs one alone when the other is left out (--only)', async () => {
-    const linuxOnly = fakes();
-    const linuxDone = runOverlapped(
-      { macos: undefined, linux: linuxOnly.runLinux },
-      linuxOnly.report,
+  it('runs the e2e tests once the install and check passed, then cleans up', async () => {
+    const f = fake(
+      () => Promise.resolve(undefined),
+      () => Promise.resolve(passed),
     );
-    linuxOnly.linux.settle(passed);
-    expect(await linuxDone).toBe(true);
-    expect(linuxOnly.log).toEqual(['linux', 'report linux success']);
-
-    const macOnly = fakes();
-    const notes: string[] = [];
-    const macDone = runOverlapped({ macos: macOnly.mac, linux: undefined }, macOnly.report, (t) => {
-      notes.push(t);
-    });
-    macOnly.prepare.settle(undefined);
-    await flush();
-    expect(macOnly.log).toEqual(['mac prepare', 'mac e2e']);
-    macOnly.e2e.settle(passed);
-    expect(await macDone).toBe(true);
-    expect(notes).toEqual([]);
+    expect(await runMac(f.run, false, () => checkPassed)).toBe(passed);
+    expect(f.log).toEqual(['prepare', 'e2e', 'cleanup']);
   });
 
-  it('reports a run that throws as an error, and still cleans up', async () => {
-    const f = fakes();
-    const mac: MacRun = { ...f.mac, prepare: () => Promise.reject(new Error('no git')) };
-    const outcomes: Outcome[] = [];
-    const done = runOverlapped(
-      { macos: mac, linux: () => Promise.reject(new Error('no docker')) },
-      (_which, outcome) => {
-        outcomes.push(outcome);
-        return Promise.resolve();
-      },
+  it('stops at a failed install or check, with no e2e tests', async () => {
+    const f = fake(
+      () => Promise.resolve(failed),
+      () => Promise.resolve(passed),
     );
-    expect(await done).toBe(false);
-    expect(outcomes.map((o) => o.detail).sort()).toEqual([
-      'the run broke: no docker',
-      'the run broke: no git',
-    ]);
-    expect(f.log).toContain('mac cleanup');
+    expect(await runMac(f.run, false, () => checkPassed)).toBe(failed);
+    expect(f.log).toEqual(['prepare', 'cleanup']);
   });
 
-  it('splits pnpm ci:local into the steps package.json gives it', () => {
+  it('runs the check alone for a Markdown-only change (sprint 4.4, P5)', async () => {
+    const f = fake(
+      () => Promise.resolve(undefined),
+      () => Promise.resolve(failed),
+    );
+    expect(await runMac(f.run, true, () => checkPassed)).toBe(checkPassed);
+    expect(f.log).toEqual(['prepare', 'cleanup']);
+  });
+
+  it('reports a step that throws as an error, and still cleans up', async () => {
+    const broken = fake(
+      () => Promise.reject(new Error('no git')),
+      () => Promise.resolve(passed),
+    );
+    expect(await runMac(broken.run, false, () => checkPassed)).toEqual({
+      state: 'error',
+      detail: 'the run broke: no git',
+    });
+    expect(broken.log).toEqual(['prepare', 'cleanup']);
+    const e2e = fake(
+      () => Promise.resolve(undefined),
+      () => Promise.reject(new Error('no electron')),
+    );
+    expect((await runMac(e2e.run, false, () => checkPassed)).detail).toBe(
+      'the run broke: no electron',
+    );
+    expect(e2e.log.at(-1)).toBe('cleanup');
+  });
+
+  it('splits pnpm ci:local into the steps package.json gives it, pnpm check once (sprint 4.4, P6)', () => {
     const pkg = JSON.parse(readFileSync(join(process.cwd(), 'package.json'), 'utf8')) as {
       scripts: Record<string, string>;
     };
     expect(pkg.scripts['ci:local']).toBe(MAC_STEPS.map((step) => `pnpm ${step}`).join(' && '));
-  });
-
-  it('runs pnpm check once on each platform (sprint 4.4, P6)', () => {
     expect(MAC_STEPS.filter((step) => step === 'check')).toHaveLength(1);
     expect(MAC_STEPS).not.toContain('ci:local');
-    expect(LINUX_SCRIPT.split('\n').filter((line) => line.includes('pnpm check'))).toHaveLength(1);
   });
 
-  it('says what runs beside what', () => {
-    expect(planOf({ macos: true, linux: true, linuxE2e: false })).toBe(
-      "Linux's pnpm check runs beside macOS's install and pnpm check; macOS's pnpm e2e runs alone once both have finished",
-    );
-    expect(planOf({ macos: true, linux: true, linuxE2e: true })).toMatch(
-      /^Linux's pnpm check and pnpm e2e runs beside/,
-    );
-    expect(planOf({ macos: false, linux: true, linuxE2e: false })).toBe('Linux runs pnpm check');
-    expect(planOf({ macos: true, linux: false, linuxE2e: false })).toBe(
-      'macOS runs its install, pnpm check, then pnpm e2e',
-    );
-  });
-
-  it("puts each run's name in front of every line, holding a part line until it ends", () => {
+  it("puts the run's name in front of every line, holding a part line until it ends", () => {
     const out: string[] = [];
-    const p = prefixer('[Linux] ', (text) => out.push(text));
+    const p = prefixer('[macOS] ', (text) => out.push(text));
     p.push('one\ntw');
     p.push('o\n\nthr');
-    expect(out).toEqual(['[Linux] one\n', '[Linux] two\n', '[Linux] \n']);
+    expect(out).toEqual(['[macOS] one\n', '[macOS] two\n', '[macOS] \n']);
     p.end();
     p.end();
-    expect(out.at(-1)).toBe('[Linux] thr\n');
+    expect(out.at(-1)).toBe('[macOS] thr\n');
     expect(out).toHaveLength(4);
   });
 });
@@ -496,10 +399,9 @@ group('the train (sprint 5.18, P3)', () => {
   });
 
   it('takes --train with the other flags', () => {
-    expect(parseArgs(['--train', '--only', 'linux'], 'darwin', 'x64')).toMatchObject({
+    expect(parseArgs(['--train', '--dry-run'], 'darwin')).toMatchObject({
       train: true,
-      macos: false,
-      linux: true,
+      dryRun: true,
     });
   });
 });
@@ -531,19 +433,15 @@ group('ci:report --train, run on a real train (sprint 5.18, P3)', { timeout: 60_
   }
 
   function dryRun(): { status: number | null; out: string } {
-    const run = spawnSync(
-      'node',
-      [script, '--train', '--dry-run', '--only', process.platform === 'darwin' ? 'macos' : 'linux'],
-      {
-        cwd: paths.repo,
-        encoding: 'utf8',
-      },
-    );
+    const run = spawnSync('node', [script, '--train', '--dry-run'], {
+      cwd: paths.repo,
+      encoding: 'utf8',
+    });
     return { status: run.status, out: `${run.stdout}${run.stderr}` };
   }
 
   it("posts to every branch's head, naming the train, and refuses once a branch moved on origin", async () => {
-    if (process.platform !== 'darwin') return; // the Linux half's dry run needs Docker
+    if (process.platform !== 'darwin') return; // ci:report runs only on a Mac (T4-88)
     const { cars } = setUp();
     expect(dryRun().out).toContain('the repo has no train');
     const base = { name: 'main', sha: sh(paths.repo, 'rev-parse', 'origin/main') };
@@ -591,17 +489,19 @@ group('ci:report --train, run on a real train (sprint 5.18, P3)', { timeout: 60_
       return { commit: built.commit, tree: sh(repo, 'rev-parse', `${built.commit}^{tree}`) };
     };
     const first = await build('2026-12-15T10:00:00Z');
-    // The first train's gate posts both statuses to each branch's head, naming the train's tree.
-    const posted = ['darwin', 'linux'].map((platform) => ({
-      context: statusContext(platform as NodeJS.Platform),
-      state: 'success',
-      description: describe(
-        'success',
-        'pnpm check and pnpm e2e',
-        `4m02s, ${platform}, train ${first.commit.slice(0, 7)}`,
-        first.tree,
-      ),
-    }));
+    // The first train's gate posts its status to each branch's head, naming the train's tree.
+    const posted = [
+      {
+        context: STATUS_CONTEXT,
+        state: 'success',
+        description: describe(
+          'success',
+          'pnpm check and pnpm e2e',
+          `4m02s, macOS arm64, train ${first.commit.slice(0, 7)}`,
+          first.tree,
+        ),
+      },
+    ];
     // Rebuilt later from the same heads on the same base: a new commit with the same tree, as in the batch of
     // 2026-12-15 (5636b57 and a636500).
     const second = await build('2026-12-15T10:05:00Z');
@@ -618,14 +518,14 @@ group('ci:report --train, run on a real train (sprint 5.18, P3)', { timeout: 60_
     expect(passedHead(heads, second.tree)).toBe(b);
     expect(shortcutNote({ kind: 'passed', since: b })).toBe(`tree passed on ${b.slice(0, 7)}`);
 
-    // A train whose tree differs isn't counted, nor one whose gate failed on a platform.
+    // A train whose tree differs isn't counted, nor one whose gate failed.
     expect(passedHead(heads, 'c'.repeat(40))).toBeUndefined();
-    const failed = posted.map((s, i) => (i === 1 ? { ...s, state: 'failure' } : s));
+    const failed = posted.map((s) => ({ ...s, state: 'failure' }));
     expect(passedHead([{ head: b, statuses: failed }], second.tree)).toBeUndefined();
   });
 
-  it('runs pnpm check alone and posts both statuses when a branch changed only Markdown (sprint 4.4, P5)', () => {
-    if (process.platform !== 'darwin') return; // macOS's check stands for both
+  it('runs pnpm check alone when a branch changed only Markdown (sprint 4.4, P5)', () => {
+    if (process.platform !== 'darwin') return; // ci:report runs only on a Mac (T4-88)
     setUp();
     const { repo } = paths;
     const run = (...args: string[]): { status: number | null; out: string } => {
@@ -643,15 +543,13 @@ group('ci:report --train, run on a real train (sprint 5.18, P3)', { timeout: 60_
     const docs = run();
     expect(docs.status).toBe(0);
     expect(docs.out).toContain(`would run: only Markdown changed since ${base}`);
-    for (const context of ['ci:local (macOS)', 'ci:local (Linux)']) {
-      expect(docs.out).toMatch(
-        new RegExp(
-          `would post ${context.replace(/[()]/g, '\\$&')} success to ${head}: pnpm check passed, tree [0-9a-f]{12} \\(Markdown only since ${base}; `,
-        ),
-      );
-    }
-    // `--only macos` for the full runs: a Mac runner without Docker refuses the Linux half.
-    expect(run('--full', '--only', 'macos').out).toContain(
+    expect(docs.out).toMatch(
+      new RegExp(
+        `would post ci:local \\(macOS\\) success to ${head}: pnpm check passed, tree [0-9a-f]{12} \\(Markdown only since ${base}; `,
+      ),
+    );
+    expect(docs.out).not.toContain('Linux');
+    expect(run('--full').out).toContain(
       'would run: macOS runs its install, pnpm check, then pnpm e2e',
     );
 
@@ -660,8 +558,6 @@ group('ci:report --train, run on a real train (sprint 5.18, P3)', { timeout: 60_
     sh(repo, 'add', '.');
     sh(repo, 'commit', '-q', '-m', 'code');
     sh(repo, 'push', '-q', 'origin', 'plan-docs');
-    expect(run('--only', 'macos').out).toContain(
-      'would run: macOS runs its install, pnpm check, then pnpm e2e',
-    );
+    expect(run().out).toContain('would run: macOS runs its install, pnpm check, then pnpm e2e');
   });
 });
