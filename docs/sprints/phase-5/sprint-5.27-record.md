@@ -16,6 +16,7 @@ touches:
   - plugin/skills/sprint-close/SKILL.md
   - plugin/skills/batch/SKILL.md
   - plugin/skills/plan-batch/SKILL.md
+  - plugin/skills/sprint-start/SKILL.md
   - plugin/README.md
   - src/main/workflow-plugin.test.ts
   - src/main/plans/canopy-format.test.ts
@@ -47,40 +48,40 @@ issues: [224]
 
 ## Plan
 
-- [ ] **P1 The recording rules** in `conventions.md`, a section of their own that every skill points to (brief,
+- [x] **P1 The recording rules** in `conventions.md`, a section of their own that every skill points to (brief,
   decisions 1 to 5): a state cell replaced, never appended to, about 300 characters; one Changelog line per event
   under the day's entry of its plan; a follow-up's evidence (a test, a walk's step, a run), its class or "no class",
   and `⚪ unconfirmed` while it rests on one sighting; an outcome word first at close (`fixed`, `no change`,
   `not reproduced`, `duplicate of <id>`); a row that only waits on a condition written to `## Deferred` with its
   trigger. Each rule worded for any repo, with no name of this one.
-- [ ] **P2 `## Problems`** (decisions 6 and 7): `conventions.md` and `docs/plan-format.md` describe the section, a
+- [x] **P2 `## Problems`** (decisions 6 and 7): `conventions.md` and `docs/plan-format.md` describe the section, a
   table of `Class` (a kebab-case slug), `Cause` (a sentence), `Guard` (its row's id, or none) and `Status`, and a
   follow-up naming its class in its `Source` cell as `class <slug>`. The rule: a follow-up that is its class's second
   is written with a guard row beside it (a test, a lint or one shared helper that would have caught the case), and
   `plan-batch` puts an open guard ahead of more fixes in its class. ADR 0018 is amended: two optional parts Canopy
   doesn't read, the section and the Changelog archive file (P5); plan format v1 is unchanged.
-- [ ] **P3 *Plans* reads a roadmap with `## Problems` as it did**: a unit test in `canopy-format.test.ts` gives the
+- [x] **P3 *Plans* reads a roadmap with `## Problems` as it did**: a unit test in `canopy-format.test.ts` gives the
   parser a roadmap with the section between `## Deferred` and `## Changelog` and checks the phases, tasks, Deferred
   and the first five Changelog entries read the same as without it, and no problem row reads as a task.
-- [ ] **P4 `/canopy:record`** (`plugin/skills/record/SKILL.md`, decision 1), invocable by a session and by other
+- [x] **P4 `/canopy:record`** (`plugin/skills/record/SKILL.md`, decision 1), invocable by a session and by other
   skills and commands, not only as a first command: given an event in a sentence with its ids, it finds the plan and
   the row (a keyed plan's too), replaces the row's state cells, writes one Changelog line, adds a row through
   `/canopy:task` for what is now owed, names a class or asks for one when the event is a fault, and in a lead's batch,
   run by a worker, sends the row change and the line to the lead and writes nothing. `workflow-plugin.test.ts`'s
   list of skills gains `record`, and `plugin/README.md` and `docs/guide.md` list it.
-- [ ] **P5 The skills follow the rules**: `task` (`add`, `done`, `close`) and `sprint-close` write rows and lines by
+- [x] **P5 The skills follow the rules**: `task` (`add`, `done`, `close`) and `sprint-close` write rows and lines by
   P1, a closed follow-up with its outcome word; a worker's end message (`task` and `sprint-close`'s batch sections)
   gives each follow-up's evidence, class and whether it is unconfirmed; `batch`'s step 4 close moves Changelog entries
   past the newest 25 to an archive file beside the roadmap (`changelog-archive.md`, unless the repo's rules name
   another), newest first, in the lead's same commit.
-- [ ] **P6 The retro counts** (`batch`'s step 8, decision 10): follow-ups added in the batch by source (worker, gate,
+- [x] **P6 The retro counts** (`batch`'s step 8, decision 10): follow-ups added in the batch by source (worker, gate,
   walk, retro) and by class, the repeats, the guards added, and the outcomes of the follow-ups closed in it, with
   `no change`, `not reproduced` and `duplicate` counted as false positives; and once for each follow-up passed over in
   3 batches, the user's choice to schedule, defer or drop it (decision 8).
-- [ ] **P7 `plan-batch` shows them**: open follow-ups over the last five batches (from the retros' counts where the
+- [x] **P7 `plan-batch` shows them**: open follow-ups over the last five batches (from the retros' counts where the
   repo keeps retros, else from the Changelog and its archive), `## Problems` with each open guard, and the ageing
   follow-ups, on the page and in the reply.
-- [ ] **P8 The seed for the lead**: the end message gives the lead the eight classes of the brief's *Terrain* as
+- [x] **P8 The seed for the lead**: the end message gives the lead the eight classes of the brief's *Terrain* as
   `## Problems` rows, each with its slug, cause and open rows, for the lead's plan branch (the roadmap is the lead's
   in a batch), and `CLAUDE.md` → *Where things go* names where a bug class and an archived Changelog entry go.
 
@@ -90,17 +91,17 @@ issues: [224]
 
 - [ ] The batch's train gate passes with this branch in it (`docs/workflow.md` → *batch*); the worker runs the
   typecheck, lint, a format check and `vitest related` on every changed file.
-- [ ] `canopy-format.test.ts`: a roadmap with `## Problems` reads as one without it (P3), run once with the parser's
+- [x] `canopy-format.test.ts`: a roadmap with `## Problems` reads as one without it (P3), run once with the parser's
   section list changed to read `Problems` as tasks, and failing.
-- [ ] `workflow-plugin.test.ts`: `record` listed, and `/canopy:recor` offered `record` as the nearest name (P4).
+- [x] `workflow-plugin.test.ts`: `record` listed, and `/canopy:recor` offered `record` as the nearest name (P4).
 
 ### Manual verification
 
-- [ ] Before the merge, in a session started with `claude --plugin-dir <worktree>/plugin` in a throwaway repo under
+- [x] Before the merge, in a session started with `claude --plugin-dir <worktree>/plugin` in a throwaway repo under
   `canopy-e1/` with a plan: `/canopy:record "a reply came to T1-2's question; a fix for the export is now owed"`
   replaces T1-2's state cells, writes one Changelog line under today's entry, and adds one ⚪ row for the fix with its
   evidence, and nothing else changes (`git diff`) — #224's *done when*.
-- [ ] In the same repo, `/canopy:task close` on a follow-up writes its outcome word first, and `/canopy:task add` of
+- [x] In the same repo, `/canopy:task close` on a follow-up writes its outcome word first, and `/canopy:task add` of
   a second follow-up in a class already in `## Problems` adds a guard row beside it.
 - [ ] In the batch's walk, after the merge: a worker running `/canopy:record` in a semi-auto batch sends the lead its
   row change and line, and the roadmap on its branch is unchanged.
@@ -148,6 +149,30 @@ train, its lead's `plan-2026-12-18` last. The boundary, as the start prompt gave
   to 10.
 - 2026-12-18 — opened (planned 2026-12-18), in Session 1's batch, 10th, a chain with 5.28; the argument
   question settled: a sentence with its ids.
+- 2026-12-18 — P1 to P8 written: the recording rules, `## Problems` and the archive in `conventions.md`
+  (*Recording what happened*); `/canopy:record`; `task`, `sprint-close`, `batch` and `plan-batch` following them;
+  `docs/plan-format.md` and ADR 0018 noted (two parts Canopy doesn't read, v1 unchanged); `CLAUDE.md` → *Where
+  things go*. P3's test, run with the parser changed so an unknown second-level heading keeps the section before it
+  (`## Problems` then read as Deferred, the realistic regression), fails both its cases; a parser reading the section
+  as a phase's tasks would read nothing, since no `### <n> — <name>` heading is in it, so that change can't fail it.
+- 2026-12-18 — `## Problems` and *Plans*' own *problems* (rows it couldn't read) share a word; `docs/plan-format.md`
+  says they differ, and the brief's name is kept.
+- 2026-12-18 — the manual checks before the merge, in a throwaway repo `q527-record` under `canopy-e1/` (a plan of
+  four tasks, one class in `## Problems`), each a `claude -p` session with `--plugin-dir <this worktree>/plugin`,
+  Sonnet, `CANOPY_*` unset, `~/.claude.json`'s keys the same before and after. `/canopy:record` (#224's example):
+  T1-2's state cells replaced, one line under a new day's entry, one ⚪ row for the fix with its source and `no
+  class`, nothing else in `git diff` — pass. `/canopy:task add` of a second `csv-quoting` follow-up: written `⚪
+  unconfirmed` with its evidence, a guard row beside it, the class row naming the guard — pass. `/canopy:task done`
+  on the class's first row: `not reproduced` first — pass; `close` wasn't run, as the repo has no remote, and its
+  step 6 says the same as `done`. The add showed the rule "a new entry when the day has none for this work" made a
+  second entry for one day: the rule is now one entry a day (the top one when it is today's), and the done after
+  it wrote under that entry.
+- 2026-12-18 — the fresh read (`claude -p`, Haiku, read-only) answered its 11 checks from the right lines and found
+  four conflicts: `sprint-start`, `sprint-close` and `batch` each opened an entry of their own against "one entry a
+  day" (fixed: each writes under the day's entry, its title only when it is the day's first; `sprint-start` added to
+  `touches`); `record`'s `<ids>` heading against `<title>` (fixed); `task add` making `## Problems` with no ask where
+  `record` asks (fixed in `conventions.md`, both point there); and the five-line cap on a message between sessions
+  against the workers' end messages, which predates this sprint (a follow-up).
 
 ## Close
 
