@@ -2100,3 +2100,43 @@ describe('worktree-rules (T5-140)', () => {
     ]);
   });
 });
+
+// T5-143 (T5-67): a first command typed in pieces after a failed or skipped setup (fixture: the task's run on Claude
+// Code 2.1.352, 2026-12-18; never submitted, no tokens).
+describe('prompt-typed (T5-143)', () => {
+  const setMark = (key: string, value: string | number) => (f: Fixture) => ({
+    ...f,
+    marks: f.marks.map((m) => (m.key === key ? { ...m, value } : m)),
+  });
+
+  it('passes on the real run: typed whole as text, unsent, and one write still pasted', () => {
+    const result = resultOf('prompt-typed', recordingOf('prompt-typed'));
+    expect(result.verdict).toBe('PASS');
+    expect(result.assertions.every((a) => a.verdict === 'PASS')).toBe(true);
+  });
+
+  it('fails when the typed prompt is taken as a paste, shows only in part, or is submitted', () => {
+    expect(
+      failed('prompt-typed', recordingOf('prompt-typed', setMark('typed.pasted', 'yes'))),
+    ).toEqual(['typed: the 8 KiB prompt typed in pieces is not taken as a paste']);
+    expect(
+      failed(
+        'prompt-typed',
+        recordingOf('prompt-typed', setMark('typed.shown', 'no head; tail shown')),
+      ),
+    ).toEqual(['typed: the whole prompt shows in the input box, head to tail']);
+    expect(
+      failed('prompt-typed', recordingOf('prompt-typed', setMark('atOnce.prompts', 1))),
+    ).toEqual(['typed and at once: nothing submits the prompt (no Enter, no tokens)']);
+  });
+
+  it('warns when one write is no longer a paste, as the pieces then show nothing', () => {
+    const result = resultOf(
+      'prompt-typed',
+      recordingOf('prompt-typed', setMark('atOnce.pasted', 'no')),
+    );
+    expect(result.assertions.filter((a) => a.verdict !== 'PASS').map((a) => a.verdict)).toEqual([
+      'WARN',
+    ]);
+  });
+});
