@@ -252,7 +252,9 @@ test('a full-auto worker’s dialog: the lead’s proposal on the card, the user
     data,
     pick: repo,
     claudeConfigDir: join(work, 'claude-config-shadow'),
-    env: SHORT_READS,
+    // T4-64: the allow's PostToolUse 1 s after its reply, not 0.2 s, a race-maker: without the fake's wait for it, the
+    // `flyquestion` typed on `fly answer: allow` below sends its hooks first, and the late PostToolUse ends its wait.
+    env: { ...SHORT_READS, CANOPY_FAKE_ALLOW_TAIL: '1' },
   });
   const problems: string[] = [];
   page.on('pageerror', (error) => problems.push(error.message));
@@ -332,11 +334,15 @@ test('a full-auto worker’s dialog: the lead’s proposal on the card, the user
     await fly.getByRole('button', { name: 'Close Fly' }).click();
     await soon(terminal('s2')).toContainText('fly answer: allow');
     // The rail shows the selected card's repo's count: a question's card next, with 1 of 50 matched.
+    // T4-64: the question waits once the allow's PostToolUse is sent, its row clicked: 7.4's run met that PostToolUse
+    // after the question's hooks, which ended the question's wait, and the row went from under the click.
     await type('s2', 'flyquestion');
+    await soon(terminal('s2')).toContainText('fly answer sent');
     await soon(session('s2')).toHaveAttribute('data-light', 'needs_you');
     await page.locator('.sidebar .fly-button').click();
-    // The only card is selected on its own: no click, which once met the row remounting (a follow-up row).
-    await soon(fly.locator('.fly-row.selected')).toHaveCount(1, { timeout: 5000 });
+    await soon(fly.locator('.fly-row')).toHaveCount(1, { timeout: 5000 });
+    await fly.locator('.fly-row').click();
+    await expect(fly.locator('.fly-row.selected')).toHaveCount(1);
     await soon(detail).toContainText('Which colour?');
     await soon(fly.getByLabel('Shadow count')).toContainText('Shadow: 100.0%1/50');
     await soon(fly.getByLabel('Shadow count')).toHaveAttribute(
@@ -344,6 +350,7 @@ test('a full-auto worker’s dialog: the lead’s proposal on the card, the user
       /^shadow, shadow: 1 of 1 proposals matched \(100\.0%\), 0 outside, since \d{4}-\d\d-\d\d\. .*not yet \(2 of 4\)\.$/,
     );
     expect(JSON.stringify(counted())).not.toContain('touch');
+    await expect(session('s2')).toHaveAttribute('data-light', 'needs_you'); // T4-64: still waiting on the question
     expect(problems).toEqual([]);
   } finally {
     await app.close();
