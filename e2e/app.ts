@@ -256,7 +256,7 @@ export async function expectCardLabel(card: Locator, label: string): Promise<voi
 /**
  * Types a line into a session's terminal and sends it with Enter (T4-49). Only the selected session's terminal shows,
  * so its row is clicked when it isn't the selected one or its terminal is hidden behind another tab (the row's click
- * shows it, T4-68), and its terminal when it hasn't the keyboard: a run of lines
+ * shows it, T4-68), and its terminal when it hasn't the keyboard, which a shown pane takes itself: a run of lines
  * to one session takes one look each, where it took two clicks each (about 30 ms alone, more at 4 workers). Every spec
  * types this way: `eslint.config.js` flags a spec's own `type` that clicks (T4-68).
  */
@@ -276,10 +276,23 @@ export async function typeLine(page: Page, key: string, line: string): Promise<v
       };
     })()`);
   const shown = before.selected && before.shown;
-  if (!shown) await page.locator(`.session[data-session-key="${key}"]`).click();
-  if (!shown || !before.focused) {
-    await page.locator(`.session-terminal[data-session-key="${key}"]`).click();
+  let focused = shown && before.focused;
+  if (!shown) {
+    await page.locator(`.session[data-session-key="${key}"]`).click();
+    // The pane takes the keyboard itself once shown (`TerminalPane`), unless its session's panel has it: a frame or
+    // two, where a click on it took a look for its stability over two more (T4-68).
+    focused = await page
+      .waitForFunction(
+        `document.querySelector('.session-terminal[data-session-key=${JSON.stringify(key)}]')?.contains(document.activeElement) === true`,
+        undefined,
+        { polling: 'raf', timeout: 300 },
+      )
+      .then(
+        () => true,
+        () => false,
+      );
   }
+  if (!focused) await page.locator(`.session-terminal[data-session-key="${key}"]`).click();
   await page.keyboard.type(line);
   await page.keyboard.press('Enter');
 }
