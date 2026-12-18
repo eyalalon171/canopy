@@ -242,6 +242,24 @@ time.
 - **The *passed* notice by mode**: in full-auto it says to call `merge` with no question; otherwise to ask the user
   once.
 
+*Amended 2026-12-18 (T5-142, T5-102, T7-49; T5-100's rule, maintainer, 2026-12-14).* A repo's lead changed in five
+places, each telling the old and the new lead in its own way; a full-auto batch's end told its lead its *semi-auto*
+ended; and a `/canopy:batch` start beside a closed lead with branches to merge was asked, though its session would
+lead nothing.
+
+- **One place changes a repo's lead.** The card's mark, *No lead*, a session's own start ask (`join`, over a closed
+  lead with nothing left to merge too), the batch's end and a lead whose session is gone all go through it, and it
+  tells the old lead and the new one: the new lead how it became one; the old one that it leads nothing now (marked
+  over or taken over, running or closed, queued for it), that *No lead* was picked (the same), or, while it runs, that
+  its batch is done. A gone lead is told nothing. Nothing else writes a lead, which a unit test reads in the code.
+- **The batch's end names its own mode**: *…and its full-auto with it* for a full-auto batch, *semi-auto* for a
+  semi-auto one, and no mode for a manual one, in the lead's notice and the repo's log.
+- **A `/canopy:batch` start while the repo's lead runs is refused, not warned** (T5-100; maintainer, 2026-12-14): 7.3
+  put a line on its row, which a `start_sessions` row folds away. Nothing is asked, and the refusal names the lead.
+- **So is one while the lead is closed with branches of its batch still to merge** (T5-102): the refusal names the
+  lead and how many branches, and says the user can reopen it or pick *No lead* on its card. A closed lead with
+  nothing left to merge refuses nothing: the start's ask takes over from it, as T5-59 says.
+
 ## Alternatives considered
 
 - **Build the train in a worktree** (a checkout, `git merge` per branch). Rejected by P1: `merge-tree` and
