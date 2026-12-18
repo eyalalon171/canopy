@@ -310,8 +310,9 @@ test('starting sessions from the plan: a worktree on the item’s branch, its pr
     // folder named from its id, as `/worktree` names it (sprint 5.5).
     const clicked = Date.now();
     await plansButton(page).click();
+    await soon(sprint('1.3')).toBeVisible();
     await sprint('1.3').hover();
-    await sprint('1.3').getByRole('button', { name: 'Start 1.3' }).click();
+    await clickSoon(sprint('1.3').getByRole('button', { name: 'Start 1.3' }));
     await soon(plans(page)).toBeHidden();
     await soon(session('s1')).toHaveClass(/selected/);
     await soon(terminal('s1')).toContainText('> /canopy:sprint-start 1.3', { timeout: 10_000 });
@@ -334,6 +335,7 @@ test('starting sessions from the plan: a worktree on the item’s branch, its pr
 
     // A task, from the right-click menu, in the repo's own folder: the plugin's step typed, and no setup there.
     await plansButton(page).click();
+    await soon(task(page, 'T2-17')).toBeVisible();
     await task(page, 'T2-17').click({ button: 'right' });
     const menu = page.getByRole('dialog', { name: /^Start T2-17: / });
     await soon(menu.getByRole('button', { name: /In start-repo's own folder/ })).toBeVisible();
@@ -349,7 +351,7 @@ test('starting sessions from the plan: a worktree on the item’s branch, its pr
     // The sprint's row now shows its session, and goes to it.
     await plansButton(page).click();
     await soon(sprint('1.3').getByRole('button', { name: 'Start 1.3' })).toHaveCount(0);
-    await sprint('1.3').getByRole('button', { name: 'Show session' }).click();
+    await clickSoon(sprint('1.3').getByRole('button', { name: 'Show session' }));
     await soon(plans(page)).toBeHidden();
     await soon(session('s1')).toHaveClass(/selected/);
     // A window that must pass (sprint 4.4, P8), from the prompt typed, read with its terminal shown again: typed, never
@@ -361,13 +363,14 @@ test('starting sessions from the plan: a worktree on the item’s branch, its pr
     // tab, and a task's prompt follows the session's folder.
     const settings = page.getByRole('region', { name: 'Settings' });
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
-    await settings
-      .getByRole('navigation', { name: 'Settings pages' })
-      .getByRole('button', { name: 'start-repo', exact: true })
-      .click();
+    await clickSoon(
+      settings
+        .getByRole('navigation', { name: 'Settings pages' })
+        .getByRole('button', { name: 'start-repo', exact: true }),
+    );
     // Checked or not as main saved it, so it turns off once the repos file has no script (`uncheck()` reads it at
     // once, before the save comes back).
-    await page.locator('#repo-setup').click();
+    await clickSoon(page.locator('#repo-setup'));
     await soon(page.locator('#repo-setup')).not.toBeChecked();
     await settings.getByRole('checkbox', { name: 'Workflow plugin' }).click();
     await soon(settings.getByRole('checkbox', { name: 'Workflow plugin' })).not.toBeChecked();
@@ -376,8 +379,9 @@ test('starting sessions from the plan: a worktree on the item’s branch, its pr
     // A task whose branch exists: its new worktree checks the branch out rather than cutting it again, in a folder
     // named from its id; the branch has a `task` command of its own, so the bare step is typed.
     await plansButton(page).click();
+    await soon(task(page, 'T2-16')).toBeVisible();
     await task(page, 'T2-16').hover();
-    await task(page, 'T2-16').getByRole('button', { name: 'Start T2-16' }).click();
+    await clickSoon(task(page, 'T2-16').getByRole('button', { name: 'Start T2-16' }));
     await soon(session('s3')).toHaveClass(/selected/);
     await soon(terminal('s3')).toContainText('> /task start T2-16', { timeout: 10_000 });
     await soon(panel.getByRole('tab')).toHaveCount(0);
@@ -388,8 +392,9 @@ test('starting sessions from the plan: a worktree on the item’s branch, its pr
 
     // A task in a repo with neither the plugin nor a `task` command: its id and the plan's file, never cut.
     await plansButton(page).click();
+    await soon(task(page, 'T2-15')).toBeVisible();
     await task(page, 'T2-15').hover();
-    await task(page, 'T2-15').getByRole('button', { name: 'Start T2-15' }).click();
+    await clickSoon(task(page, 'T2-15').getByRole('button', { name: 'Start T2-15' }));
     await soon(session('s4')).toHaveClass(/selected/);
     await soon(terminal('s4')).toContainText('> Work on T2-15 (its row in docs/roadmap.md)', {
       timeout: 10_000,
@@ -402,6 +407,7 @@ test('starting sessions from the plan: a worktree on the item’s branch, its pr
     // A branch held by a deleted worktree folder: the menu says so before a click and won't check it out, and a name
     // typed over it is a new branch from the base, in a folder of that name (sprint 5.5).
     await plansButton(page).click();
+    await soon(task(page, 'T2-14')).toBeVisible();
     await task(page, 'T2-14').click({ button: 'right' });
     const held = page.getByRole('dialog', { name: /^Start T2-14: / });
     await soon(
