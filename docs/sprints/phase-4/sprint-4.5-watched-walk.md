@@ -2,12 +2,12 @@
 sprint: "4.5"
 phase: 4
 title: Watched walk
-status: planned
+status: in-progress
 planned: 2026-12-18
-opened:
+opened: 2026-12-18
 closed:
 branch: sprint-4.5-watched-walk
-base:
+base: main
 depends_on: []
 touches:
   - tools/walk/
@@ -99,6 +99,27 @@ issues: []
   *retry* clears it
 - [ ] A step's text changed mid-walk keeps every mark, note and screenshot made before it
 
+## Parallel work
+
+- **Runs beside:** nothing else; it is the only item of Session 1's batch (batch 9, approved at its start on
+  2026-12-18). Session 1 leads it from the main checkout and keeps the roadmap: this branch sends it the sprint's row,
+  its Changelog line and its follow-ups (rows with no ids) in its end message.
+- **Owns:** `tools/walk/`, its `pnpm walk` script in `package.json`, `plugin/skills/sprint-close/SKILL.md` (step 5),
+  `docs/workflow.md` (its *sprint-close* part, and where *batch* names a walk) and `CLAUDE.md`'s manual-check and
+  hidden-launch rules (the maintainer approves those edits, P8).
+- **Stays out of:** `src/`, `e2e/`, every other skill, and the roadmap.
+- **The batch's lock:** every heavy run (typecheck, lint, vitest, build, dist, the app's launch) goes through
+  `lockf -k /tmp/canopy-batch-9.lock <command>`, one at a time.
+- **The opening's trial** (open question 1) launches the main checkout's `dist/` build shown, on a data folder of its
+  own under the system's temporary folder: never T4-69's `canopy-e1/d469`, which T4-69's check Canopy may still have
+  open, and never the maintainer's data.
+- **Manual checks:** P9 and the Testing section's manual checks are the batch's manual-check row (T4-81), walked after
+  the merge with the lead watching; this sprint's close leaves them unchecked and names them.
+- **The close:** `pnpm typecheck`, `pnpm lint`, `pnpm exec prettier --check` and `pnpm exec vitest related --run` on
+  every changed file; no e2e spec (nothing in `src/` or `e2e/` changes); `/canopy:sprint-resume` on this branch and a
+  read of the changed skill by a fresh session (`claude --plugin-dir <worktree>/plugin --model claude-haiku-5-5`,
+  under `env -u` for each `CANOPY_*` variable); then the push, the draft PR and `gate` `kind: check` on its head.
+
 ## Open questions
 
 - **Real keys in a Playwright window**: do the user's own keys reach the shown window as they do Canopy launched from
@@ -111,3 +132,4 @@ issues: []
 ## Log
 
 - 2026-12-18 — planned; seed: the maintainer's interview during T4-69's walk, after step 12
+- 2026-12-18 — opened (planned 2026-12-18), in Session 1's batch 9 as its only item
