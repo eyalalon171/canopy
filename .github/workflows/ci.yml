@@ -2,15 +2,15 @@ name: CI
 
 # Only where nothing local stands in for it (T4-8, 2026-12-09), and each test once where it counts (maintainer,
 # 2026-12-13, sprint 4.4). The maintainer's own sprint and task PRs (branches of this repo) are gated by
-# `pnpm ci:report` instead: `pnpm check` and `pnpm e2e` on the Mac and `pnpm check` in a Linux container, on the PR's
-# pushed head (or the batch's train), posted to that commit as the `ci:local (macOS)` and `ci:local (Linux)` statuses,
-# each naming the tree it checked. The full e2e suite runs there and in the release's tag run, nowhere else. So this
-# workflow runs:
+# `pnpm ci:report` instead: `pnpm check` and `pnpm e2e` on the Mac, on the PR's pushed head (or the batch's train),
+# posted to that commit as the `ci:local (macOS)` status, naming the tree it checked. Its Linux half went with Linux's
+# release (T4-88, #274). The full e2e suite runs there and in the release's tag run, nowhere else. So this workflow
+# runs:
 # - `check` (Ubuntu, `pnpm check`) on a contributor's PR (from a fork) when it is opened ready or marked ready, on
 #   demand, and on a push to `main`. A draft PR runs nothing, and no push to a PR runs CI. On a push to `main` it first
-#   looks for a `ci:local (Linux)` success naming the pushed tree on any commit the push brought in (a gated PR's head,
-#   or a train's branches' heads): when the gate checked that tree, the job says so and stops (sprint 4.4, P3). A
-#   train's merges are one push each, and only the last has the train's tree; each push cancels the run before it.
+#   looks for a `ci:local (macOS)` success naming the pushed tree on any commit the push brought in (a gated PR's head,
+#   or a train's branches' heads): when the gate checked that tree, the job says so and stops (sprint 4.4, P3; T4-88).
+#   A train's merges are one push each, and only the last has the train's tree; each push cancels the run before it.
 # - `e2e` (`pnpm check && pnpm e2e`) on macOS, on a contributor's PR once it carries the `macos-e2e` label: nobody ran
 #   `pnpm ci:report` for it. Its nightly run on `main` and its on-demand run went in sprint 4.4: they ran a suite the
 #   gate had already run on the same tree.
@@ -56,15 +56,15 @@ jobs:
           shas=$(gh api "repos/$GH_REPO/compare/$BEFORE...$AFTER" --jq '.commits[].sha' 2>/dev/null || true)
           for sha in $shas; do
             hit=$(gh api "repos/$GH_REPO/commits/$sha/statuses?per_page=100" --jq "[.[] |
-              select(.context == \"ci:local (Linux)\" and .state == \"success\" and
+              select(.context == \"ci:local (macOS)\" and .state == \"success\" and
                 (.description | contains(\"tree $tree\")))] | length" 2>/dev/null || echo 0)
             if [ "${hit:-0}" -gt 0 ]; then
-              echo "The gate checked tree $tree: ci:local (Linux) passed on $sha. Nothing to run."
+              echo "The gate checked tree $tree: ci:local (macOS) passed on $sha. Nothing to run."
               echo skip=true >> "$GITHUB_OUTPUT"
               exit 0
             fi
           done
-          echo "No ci:local (Linux) success names tree $tree on the pushed commits: running pnpm check."
+          echo "No ci:local (macOS) success names tree $tree on the pushed commits: running pnpm check."
       - if: steps.gated.outputs.skip != 'true'
         uses: actions/checkout@v7
       - if: steps.gated.outputs.skip != 'true'
