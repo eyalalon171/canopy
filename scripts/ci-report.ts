@@ -248,7 +248,7 @@ export interface Options {
 /**
  * The command line, or why it won't do. macOS runs only on a Mac. The container's CPU is this machine's by default
  * (sprint 4.4, P4): arm64 on Apple silicon runs natively, in under half the time amd64 took emulated (4m30s on
- * 2026-12-13); x64 stays covered by the release's AppImage job on GitHub's runners.
+ * 2026-12-13). x64 was covered by the release's AppImage job until Linux left the release (2026-12-18, T4-85).
  */
 export function parseArgs(
   argv: readonly string[],
