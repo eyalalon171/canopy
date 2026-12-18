@@ -2070,6 +2070,37 @@ describe('lead-propose', () => {
   });
 });
 
+// T5-140: a session in a linked worktree, its local settings and its *don't ask again* (fixture: the task's run on
+// Claude Code 2.1.352, Haiku, 2026-12-18; marks only).
+describe('worktree-rules (T5-140)', () => {
+  const setMark =
+    (key: string, value: string) =>
+    (f: Fixture): Fixture => ({
+      ...f,
+      marks: f.marks.map((m) => (m.key === key ? { ...m, value } : m)),
+    });
+  const SAVED =
+    "a Bash prompt offers *don't ask again*, and its rule is saved in the repo folder's file, the worktree's unchanged";
+
+  it('passes on the real run: both files listed, the rule in the repo folder’s', () => {
+    expect(resultOf('worktree-rules', recordingOf('worktree-rules')).verdict).toBe('PASS');
+  });
+
+  it('fails when the rule goes to the worktree’s copy, or the repo folder’s file isn’t read', () => {
+    expect(
+      failed('worktree-rules', recordingOf('worktree-rules', setMark('ruleIn', 'worktree'))),
+    ).toEqual([SAVED]);
+    expect(
+      failed('worktree-rules', recordingOf('worktree-rules', setMark('copyChanged', 'yes'))),
+    ).toEqual([SAVED]);
+    expect(
+      failed('worktree-rules', recordingOf('worktree-rules', setMark('listsRepo', 'no'))),
+    ).toEqual([
+      "`/permissions` in the worktree lists the repo folder's local rule and the worktree's own",
+    ]);
+  });
+});
+
 // T5-143 (T5-67): a first command typed in pieces after a failed or skipped setup (fixture: the task's run on Claude
 // Code 2.1.352, 2026-12-18; never submitted, no tokens).
 describe('prompt-typed (T5-143)', () => {

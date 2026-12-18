@@ -1,5 +1,6 @@
 import {
   appendFileSync,
+  copyFileSync,
   existsSync,
   mkdirSync,
   readFileSync,
@@ -295,7 +296,7 @@ const VALUE = 'FIXTURE_VALUE_NEVER_SHOWN';
 
 /**
  * A merged worktree whose commit ignores `patterns`, with the repo folder's `.env` and `.claude/settings.local.json`
- * copied in as a new worktree gets them (T5-54).
+ * copied in: the first as a new worktree gets it (T5-54), the second as T5-54's builds copied it, which T5-140 ended.
  */
 async function withLocalCopies(patterns: string[]): Promise<string> {
   const folder = worktree(true);
@@ -307,10 +308,12 @@ async function withLocalCopies(patterns: string[]): Promise<string> {
   mkdirSync(join(paths.repo, '.claude'));
   writeFileSync(join(paths.repo, '.claude', 'settings.local.json'), `{"v":"${VALUE}"}`);
   writeFileSync(join(paths.repo, '.env'), `A=${VALUE}`);
-  expect((await copyLocalFiles(paths.repo, folder)).sort()).toEqual([
-    '.claude/settings.local.json',
-    '.env',
-  ]);
+  expect(await copyLocalFiles(paths.repo, folder)).toEqual(['.env']);
+  mkdirSync(join(folder, '.claude'));
+  copyFileSync(
+    join(paths.repo, '.claude', 'settings.local.json'),
+    join(folder, '.claude', 'settings.local.json'),
+  );
   return folder;
 }
 
@@ -384,6 +387,56 @@ describe('remove_worktree: a changed copy of a local file (T5-54)', () => {
       '.claude/settings.local.json changed in the worktree on',
     );
     expect(existsSync(folder)).toBe(true);
+  });
+});
+
+describe('remove_worktree: a stale copy of the local settings (T5-140)', () => {
+  /** The repo folder's settings as Claude Code writes them, with `allow`. */
+  const rules = (...allow: string[]) =>
+    JSON.stringify({ permissions: { allow: [`Bash(echo ${VALUE})`, ...allow] } }, null, 2) + '\n';
+
+  it('removes a copy the repo folder’s only grew from, with no ask of the user’s and a note', async () => {
+    const folder = await withLocalCopies(['.env', '.claude/']);
+    for (const root of [folder, paths.repo])
+      writeFileSync(join(root, '.claude', 'settings.local.json'), rules());
+    // A session's "don't ask again", in this worktree or any other, saves its rule in the repo folder's file.
+    writeFileSync(join(paths.repo, '.claude', 'settings.local.json'), rules('Bash(git commit *)'));
+    const checked = await checkRemovable(world().w, paths.repo, BRANCH);
+    if (typeof checked === 'string') throw new Error(checked);
+    expect(checked.differing).toEqual([]);
+    expect(checked.stale).toEqual(['.claude/settings.local.json']);
+    const spec = await removeAsk(world().w, { name: 'app', path: paths.repo }, BRANCH);
+    if (typeof spec === 'string') throw new Error(spec);
+    expect(spec.differing).toEqual([]);
+    expect(spec.details.join('\n')).not.toContain('Changed here');
+    expect((spec.notes ?? []).join('\n')).toContain(
+      '.claude/settings.local.json: an older copy of the repo folder’s, which only gained lines since',
+    );
+    expect(shown(spec)).not.toContain(VALUE);
+    await spec.act(new Set());
+    expect(existsSync(folder)).toBe(false);
+    expect(readFileSync(join(paths.repo, '.claude', 'settings.local.json'), 'utf8')).toBe(
+      rules('Bash(git commit *)'),
+    );
+  });
+
+  it('still names a copy with a rule the repo folder’s lacks', async () => {
+    const folder = await withLocalCopies(['.env', '.claude/settings.local.json']);
+    writeFileSync(join(paths.repo, '.claude', 'settings.local.json'), rules());
+    writeFileSync(join(folder, '.claude', 'settings.local.json'), rules('Bash(only here)'));
+    const checked = await checkRemovable(world().w, paths.repo, BRANCH);
+    if (typeof checked === 'string') throw new Error(checked);
+    expect(checked.differing).toEqual(['.claude/settings.local.json']);
+    expect(checked.stale).toEqual([]);
+  });
+
+  it('never takes a stale .env: only the local settings grow in the repo folder', async () => {
+    await withLocalCopies(['.env', '.claude/']);
+    appendFileSync(join(paths.repo, '.env'), '\nB=2');
+    const checked = await checkRemovable(world().w, paths.repo, BRANCH);
+    if (typeof checked === 'string') throw new Error(checked);
+    expect(checked.differing).toEqual(['.env']);
+    expect(checked.stale).toEqual([]);
   });
 });
 

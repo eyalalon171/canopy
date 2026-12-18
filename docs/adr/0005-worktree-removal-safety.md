@@ -93,6 +93,17 @@ batch, alone or as a row of `remove_worktrees`, whose title names it: the batch'
 from the files is shown, logged or sent. Any other local file the main folder lacks, or holds as another kind, and
 anything else in an ignored `.claude/` that differs, is refused as before.
 
+*Note, 2026-12-18 (T5-140, maintainer):* a new worktree no longer gets a copy of `.claude/settings.local.json` ([ADR
+0009](0009-creating-worktrees.md), amended): Claude Code reads the main folder's from a linked worktree, and saves a
+*don't ask again* rule there, never in the worktree's copy. So the copy held by a worktree that T5-54's builds made
+mostly differs only because the main folder's file gained rules since, and every such removal waited for *Confirm*.
+**A copy of `.claude/settings.local.json` the main folder's file only grew from is stale, not changed:** every line
+of the copy, blank ones aside, is a line of the main folder's in the same order, compared without its indent and its
+trailing comma (an entry added after a list's last gives that one a comma). It is removed with the worktree, with no
+ask of its own, and named only in the ask's *Details*. The files are compared as lines, never parsed, and nothing from
+them is shown. Any other difference (a rule only the copy has, one moved, the file written on one line) is named for
+the user as above, and a `.env*` copy is compared byte for byte as before.
+
 ## Alternatives considered
 
 - **`git worktree remove --force` after a merge check** — loses ignored and untracked files.

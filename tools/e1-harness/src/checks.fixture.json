@@ -8317,6 +8317,49 @@
       }
     ]
   },
+  "worktree-rules": {
+    "source": "2026-12-18T06-06-18.312Z-checks",
+    "marks": [
+      {
+        "scenario": "worktree-rules",
+        "key": "listsRepo",
+        "value": "yes"
+      },
+      {
+        "scenario": "worktree-rules",
+        "key": "listsCopy",
+        "value": "yes"
+      },
+      {
+        "scenario": "worktree-rules",
+        "key": "option",
+        "value": "2. Yes, and don’t ask again for: git tag *"
+      },
+      {
+        "scenario": "worktree-rules",
+        "key": "ruleIn",
+        "value": "repo"
+      },
+      {
+        "scenario": "worktree-rules",
+        "key": "copyChanged",
+        "value": "no"
+      },
+      {
+        "scenario": "worktree-rules",
+        "key": "tagMade",
+        "value": "yes"
+      },
+      {
+        "scenario": "worktree-rules",
+        "key": "keysAdded",
+        "value": "[]"
+      }
+    ],
+    "events": [],
+    "registry": [],
+    "statuses": []
+  },
   "prompt-typed": {
     "source": "2026-12-18T05-38-44.505Z-checks",
     "marks": [

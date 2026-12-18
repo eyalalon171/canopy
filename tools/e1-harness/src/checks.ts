@@ -111,6 +111,8 @@ export const SCENARIOS = [
   'fly-approve',
   // T7-21: the tool a turn runs now, from its `PreToolUse` and `PostToolUse`: in a row, at once, in a subagent. Three turns.
   'running-tool',
+  // T5-140: which local settings a session in a linked worktree reads, and where its *don't ask again* goes. One turn.
+  'worktree-rules',
   // T5-143 (T5-67): a first command typed in pieces after a failed or skipped setup, read from the input box. No tokens.
   'prompt-typed',
 ] as const;
@@ -2544,6 +2546,33 @@ export const CHECKS: readonly Check[] = [
     source: 'T7-21 (#226), ADR 0003',
     why: "Fly shows the tool a turn runs now from its `PreToolUse` to its `PostToolUse`, paired by `tool_use_id`: a Bash command, a path, calls at once and a subagent's.",
     score: (rec) => scoreRunningTool(rec),
+  },
+  // T5-140: a new worktree gets no copy of the local settings, and removal takes a stale one as stale.
+  {
+    name: 'worktree-rules',
+    scenario: 'worktree-rules',
+    source: 'T5-140 (T4-61 step 24), ADRs 0009 and 0005',
+    why: "A worktree Canopy makes gets no copy of `.claude/settings.local.json`: in a linked worktree Claude Code reads the repo folder's beside the worktree's own, and saves a *don't ask again* rule in the repo folder's, so a copy only goes stale.",
+    score: (rec) => [
+      ok(
+        "`/permissions` in the worktree lists the repo folder's local rule and the worktree's own",
+        str(rec, 'listsRepo') === 'yes' && str(rec, 'listsCopy') === 'yes',
+        `the repo folder's: ${str(rec, 'listsRepo')}; the worktree's: ${str(rec, 'listsCopy')}`,
+      ),
+      ok(
+        "a Bash prompt offers *don't ask again*, and its rule is saved in the repo folder's file, the worktree's unchanged",
+        str(rec, 'option') !== '' &&
+          str(rec, 'ruleIn') === 'repo' &&
+          str(rec, 'copyChanged') === 'no' &&
+          str(rec, 'tagMade') === 'yes',
+        `option ${JSON.stringify(str(rec, 'option'))}; rule saved in: ${str(rec, 'ruleIn')}; the worktree's changed: ${str(rec, 'copyChanged')}; command ran: ${str(rec, 'tagMade')}`,
+      ),
+      ok(
+        'no new key in `~/.claude.json`',
+        str(rec, 'keysAdded') === '[]',
+        `keys added: ${str(rec, 'keysAdded')}`,
+      ),
+    ],
   },
   // T5-143 (T5-67): a first command typed, not sent, when its setup script failed or was skipped (sprint 5.21, P3).
   {
