@@ -1,4 +1,4 @@
-import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { realpath } from 'node:fs/promises';
 import { join } from 'node:path';
 
@@ -8,7 +8,15 @@ import type { RepoBatch } from '../../shared/batch';
 import type { RepoPlan } from '../../shared/plan';
 import { gitExit, gitMaybe } from '../git';
 import { commit, sh, useTempRepo } from '../test-git';
-import { BatchService, leadLine, leadMovedNotice, leadNotice, type BatchMember } from './service';
+import {
+  BatchService,
+  doneLine,
+  doneNotice,
+  leadLine,
+  leadMovedNotice,
+  leadNotice,
+  type BatchMember,
+} from './service';
 import type { KeptBranch } from './store';
 import type { TrainCar } from './train';
 
@@ -2840,5 +2848,201 @@ describe('BatchService merge (sprint 7.4, P7)', () => {
     expect(told(g, 's-main').at(-1)).toMatch(
       /^Merge stopped at T1-2 after T1-1 merged: the user set the batch to manual\./,
     );
+  });
+});
+
+// T5-142: the guard for the class `lead-change`, with T7-49's end notice and T5-102's closed lead.
+describe('BatchService every change of a lead tells the old and the new (T5-142)', () => {
+  /** Every session running, `s-main` named Session 4, and `s-new` on main, Session 5. */
+  function setUpLeads(): Fixture {
+    const f = setUp();
+    f.members.forEach((m, i) => (f.members[i] = { ...m, running: true }));
+    f.members[2] = { ...f.members[2], name: 'Session 4' } as BatchMember;
+    f.members.push({
+      sessionId: 's-new',
+      repoPath: paths.repo,
+      branch: 'main',
+      running: true,
+      name: 'Session 5',
+    });
+    return f;
+  }
+  /** `id`'s session closed: saved, not running. */
+  const close = (f: Fixture, id: string) => {
+    f.members.forEach((m, i) => (f.members[i] = m.sessionId === id ? { ...m, running: false } : m));
+  };
+  /** The worker on `task-t1-1-a` removed with its worktree: the batch that had only it is done. */
+  const endWorker = (f: Fixture) => {
+    f.members.splice(
+      f.members.findIndex((m) => m.sessionId === 's-a'),
+      1,
+    );
+    sh(paths.repo, 'worktree', 'remove', join(paths.dir, 'wt-a'));
+  };
+  const MOVED_BY_START =
+    "Session 5 became this repo's lead by its own start ask, as you were closed with nothing left to merge: you lead nothing now.";
+
+  it('writes a lead nowhere but #changeLead, so a new way in goes through it', () => {
+    const source = readFileSync(new URL('./service.ts', import.meta.url), 'utf8');
+    const start = source.indexOf('  async #changeLead(');
+    const end = source.indexOf('\n  }\n', start);
+    expect(start).toBeGreaterThan(0);
+    const outside = (needle: string): string[] => {
+      const lines: string[] = [];
+      for (let i = source.indexOf(needle); i >= 0; i = source.indexOf(needle, i + 1))
+        if (i < start || i > end)
+          lines.push(source.slice(source.lastIndexOf('\n', i) + 1, source.indexOf('\n', i)).trim());
+      return lines;
+    };
+    // `#dropLead` is the one other writer, and only `#changeLead` calls it.
+    expect(outside('this.#dropLead(')).toEqual([]);
+    expect(outside('.lead = ')).toEqual([]);
+    // The store's load is the one other place a train, and so a lead, is set.
+    expect(outside('this.#trains.set(')).toEqual([
+      'for (const t of trains) this.#trains.set(t.repoPath, { ...t });',
+    ]);
+    expect(outside('this.#trains.delete(')).toEqual(['this.#trains.delete(repoPath);']);
+  });
+
+  it("the card's mark: the new lead hears the user picked it, the old that it leads nothing", async () => {
+    const f = setUpLeads();
+    await f.service.check();
+    expect(await f.service.setCoordinator(paths.repo, 's-main')).toBe(true);
+    expect(told(f, 's-main')).toEqual([MARKED_LEAD]);
+    expect(await f.service.setCoordinator(paths.repo, 's-new')).toBe(true);
+    expect(told(f, 's-new')).toEqual([MARKED_LEAD]);
+    expect(told(f, 's-main')).toEqual([
+      MARKED_LEAD,
+      "The user made Session 5 this repo's lead: you lead nothing now.",
+    ]);
+  });
+
+  it('No lead: the old lead hears it, and no one leads', async () => {
+    const f = setUpLeads();
+    await f.service.join(paths.repo, 'task-t1-1-a', 's-main');
+    expect(await f.service.setCoordinator(paths.repo, undefined)).toBe(true);
+    expect(told(f, 's-main')).toEqual([NEW_LEAD, CLEARED_LEAD]);
+    expect(f.service.coordinatorOf(paths.repo)).toBeUndefined();
+    // Cleared again: no one is told anything more.
+    expect(await f.service.setCoordinator(paths.repo, undefined)).toBe(true);
+    expect(told(f, 's-main')).toHaveLength(2);
+  });
+
+  it('join, a start ask with no lead: the asker hears it leads, and no one else is told', async () => {
+    const f = setUpLeads();
+    await f.service.join(paths.repo, 'task-t1-1-a', 's-main');
+    expect(told(f, 's-main')).toEqual([NEW_LEAD]);
+    expect(f.notices.filter((n) => n.to !== 's-main')).toEqual([]);
+  });
+
+  it('join over a closed lead with nothing left to merge: the asker hears it leads, the old who took over', async () => {
+    const f = setUpLeads();
+    await f.service.join(paths.repo, 'task-t1-1-a', 's-main');
+    pushFile(join(paths.dir, 'wt-a'), 'task-t1-1-a', 'a.ts', 'a\n');
+    await f.service.check(paths.repo);
+    mergeOnOrigin('task-t1-1-a');
+    await f.service.check(paths.repo);
+    close(f, 's-main');
+    expect(await f.service.join(paths.repo, 'task-t1-2-b', 's-new')).toBeUndefined();
+    expect(f.service.coordinatorOf(paths.repo)).toBe('s-new');
+    expect(told(f, 's-new')).toEqual([NEW_LEAD]);
+    expect(told(f, 's-main').at(-1)).toBe(MOVED_BY_START);
+  });
+
+  it("join over a lead that's gone: the asker hears it leads, and the gone one is told nothing", async () => {
+    const f = setUpLeads();
+    await f.service.setCoordinator(paths.repo, 's-main');
+    f.members.splice(
+      f.members.findIndex((m) => m.sessionId === 's-main'),
+      1,
+    );
+    f.notices.length = 0;
+    expect(await f.service.join(paths.repo, 'task-t1-2-b', 's-new')).toBeUndefined();
+    expect(f.service.coordinatorOf(paths.repo)).toBe('s-new');
+    expect(f.notices).toEqual([{ to: 's-new', text: NEW_LEAD }]);
+  });
+
+  it("a check over a lead that's gone: no one leads, and no one is told", async () => {
+    const f = setUpLeads();
+    await f.service.join(paths.repo, 'task-t1-1-a', 's-main');
+    f.members.splice(
+      f.members.findIndex((m) => m.sessionId === 's-main'),
+      1,
+    );
+    f.notices.length = 0;
+    await f.service.check();
+    expect(f.service.coordinatorOf(paths.repo)).toBeUndefined();
+    expect(told(f, 's-main')).toEqual([]);
+    expect(f.notes.at(-1)).toBe(
+      "The lead is gone: this repo's branches merge one at a time again.",
+    );
+  });
+
+  // T7-49: the end notice names the batch's own mode; a full-auto batch's said semi-auto.
+  for (const mode of ['manual', 'semi-auto', 'full-auto'] as const) {
+    it(`the batch's end: its ${mode} lead hears it, naming its mode (T7-49)`, async () => {
+      const f = setUpLeads();
+      await f.service.join(paths.repo, 'task-t1-1-a', 's-main');
+      if (mode !== 'manual') expect(await f.service.setMode(paths.repo, 's-main', mode)).toBe(true);
+      f.notices.length = 0;
+      endWorker(f);
+      await f.service.check();
+      expect(f.service.coordinatorOf(paths.repo)).toBeUndefined();
+      const named = mode === 'manual' ? '' : `, and its ${mode} with it`;
+      expect(told(f, 's-main')).toEqual([
+        `Your batch is done${named}: you are no longer this repo's lead. The next session to start plan items leads the next batch.`,
+      ]);
+      expect(f.notes.at(-1)).toBe(
+        `This batch is done: Session 4 is no longer this repo's lead${mode === 'manual' ? '' : `, and its ${mode} ended with it`}.`,
+      );
+      expectShortNotices(f);
+    });
+  }
+
+  it("the batch's end: a closed lead is told nothing, and leads nothing", async () => {
+    const f = setUpLeads();
+    await f.service.join(paths.repo, 'task-t1-1-a', 's-main');
+    close(f, 's-main');
+    f.notices.length = 0;
+    endWorker(f);
+    await f.service.check();
+    expect(f.service.coordinatorOf(paths.repo)).toBeUndefined();
+    expect(told(f, 's-main')).toEqual([]);
+  });
+
+  it('words the end of each mode in one line under the notice limit (T7-49)', () => {
+    expect(doneNotice(undefined)).toBe(
+      "Your batch is done: you are no longer this repo's lead. The next session to start plan items leads the next batch.",
+    );
+    expect(doneNotice('full-auto')).toContain(', and its full-auto with it:');
+    expect(doneLine(undefined, 'semi-auto')).toBe(
+      "This batch is done: its lead is no longer this repo's lead, and its semi-auto ended with it.",
+    );
+    for (const mode of [undefined, 'semi-auto', 'full-auto'] as const)
+      expect(doneNotice(mode).length).toBeLessThanOrEqual(200);
+  });
+
+  // T5-102: a `/canopy:batch` start is refused while the lead is closed with branches to merge (`secondLead`).
+  it('names a closed lead with branches of its batch to merge, and none that runs or has nothing left (T5-102)', async () => {
+    const f = setUpLeads();
+    expect(f.service.closedLead(paths.repo)).toBeUndefined(); // no lead
+    await f.service.join(paths.repo, 'task-t1-1-a', 's-main');
+    await f.service.join(paths.repo, 'task-t1-2-b', 's-main');
+    expect(f.service.closedLead(paths.repo)).toBeUndefined(); // it runs
+    close(f, 's-main');
+    await f.service.check();
+    expect(f.service.closedLead(paths.repo)).toEqual({ id: 's-main', name: 'Session 4', left: 2 });
+  });
+
+  it('names no closed lead once nothing of its batch is left to merge, as a start takes over (T5-102, T5-59)', async () => {
+    const f = setUpLeads();
+    await f.service.join(paths.repo, 'task-t1-1-a', 's-main');
+    pushFile(join(paths.dir, 'wt-a'), 'task-t1-1-a', 'a.ts', 'a\n');
+    await f.service.check(paths.repo);
+    mergeOnOrigin('task-t1-1-a');
+    close(f, 's-main');
+    await f.service.check(paths.repo);
+    expect(f.service.coordinatorOf(paths.repo)).toBe('s-main');
+    expect(f.service.closedLead(paths.repo)).toBeUndefined();
   });
 });

@@ -90,6 +90,9 @@ export interface ActionModel {
   ): void;
   /** That start's sessions all started, or failed. */
   startEnded?(repoPath: string, caller: string): void;
+  // T5-102: a start of `/canopy:batch` while the repo's lead is closed with branches of its batch to merge is refused too.
+  /** The repo's lead's name while it's closed with `left` branches of its batch to merge; undefined otherwise. */
+  closedLead?(repoPath: string): { readonly name: string; readonly left: number } | undefined;
 }
 
 /** Sprint 5.24 (P7): ends a session for `caller`, and the line naming who waited on it when the lead asked. */
@@ -505,16 +508,21 @@ function skillProblem(world: ActionToolsWorld, repo: ApiRepo, prompt: unknown): 
 }
 
 /**
- * Why a start of `/canopy:batch` in `repo` is refused while the repo's lead runs (T5-100), naming it; undefined
- * otherwise. A second session for a batch leads nothing while the lead runs (`join`), so the start is never asked: 7.3
- * put a line on its row, which a `start_sessions` row folds away, and the maintainer chose a refusal (2026-12-14).
+ * Why a start of `/canopy:batch` in `repo` is refused while the repo's lead runs (T5-100), or is closed with branches
+ * of its batch still to merge (T5-102), naming it; undefined otherwise. A second session for a batch leads nothing
+ * then (`join`), so the start is never asked: 7.3 put a line on its row, which a `start_sessions` row folds away, and
+ * the maintainer chose a refusal (2026-12-14). A closed lead with nothing left to merge refuses nothing: the start's
+ * ask takes over from it (T5-59).
  */
 function secondLead(actions: ActionModel, repo: ApiRepo, prompt: unknown): string | undefined {
   if (typeof prompt !== 'string' || !/^\/canopy:batch(\s|$)/.test(prompt.trim())) return undefined;
   const lead = actions.runningLead?.(repo.path);
-  return lead === undefined
-    ? undefined
-    : `${lead} leads ${repo.name}'s batch and runs now, and a second session for a batch would lead nothing while it runs. Message ${lead} instead, or ask the user, who can end it or pick *No lead* on its card first.`;
+  if (lead !== undefined)
+    return `${lead} leads ${repo.name}'s batch and runs now, and a second session for a batch would lead nothing while it runs. Message ${lead} instead, or ask the user, who can end it or pick *No lead* on its card first.`;
+  const closed = actions.closedLead?.(repo.path);
+  if (closed === undefined) return undefined;
+  const branches = `${String(closed.left)} branch${closed.left === 1 ? '' : 'es'}`;
+  return `${closed.name} leads ${repo.name}'s batch and is closed with ${branches} of it still to merge, and a second session for a batch would lead nothing until they merge. Ask the user, who can reopen ${closed.name}, or pick *No lead* on its card first.`;
 }
 
 /** The caller's entry and repo, or why there's none. */
