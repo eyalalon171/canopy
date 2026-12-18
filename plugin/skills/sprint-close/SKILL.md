@@ -40,7 +40,7 @@ whether to overwrite or stop.
   never builds), and send the lead one message: a Changelog line, the rows it should add or change (the sprint's 🟢,
   its Deviations, and its follow-ups as rows with no ids, which the lead numbers, each with what was seen and where,
   its class or `no class`, and whether it is unconfirmed) and the manual check, if one waits until the batch has
-  merged. The lead gates the train and asks the user for the merge.
+  merged, as long as they need: the five-line cap on messages between sessions doesn't cover this one. The lead gates the train and asks the user for the merge.
 
 ## Steps
 

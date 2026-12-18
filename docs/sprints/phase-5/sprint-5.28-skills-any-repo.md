@@ -65,6 +65,9 @@ issues: [164]
 - [x] **P7 T5-135, folded in** (the lead's boundary, 2026-12-18): `batch`'s step 5 names the gate to use when the
   repo's rules name none, worded for any repo, and `sprint-start`'s batch step says when the draft PR opens, as
   `sprint-close` does; both read again in a fresh read of the changed skills.
+- [x] **P8 T5-145, folded in** (the lead, 2026-12-18): `batch`'s Rules cap a message between sessions at five
+  lines, while a worker's end message carries rows, follow-ups and a manual check; the cap now names the messages it
+  covers and the end message as its one exception, and `task` and `sprint-close` say so where they send it.
 
 ## Testing
 
@@ -228,6 +231,9 @@ the workers, before the lead's `plan-2026-12-18`.
   🟢 row's push it ran `uv run pytest` and didn't watch CI on that commit, as the skill lets "a repo that lets such
   a push through on its check alone" do, though this repo's rules don't say so (a follow-up).
 
+- 2026-12-18 — 5.27's head `b24d856` merged in: one conflict in `conventions.md`, two sections added at one place,
+  both kept; its new rules are all generic, so none moved. **P8**: T5-145 folded in by the lead; the five-line cap in
+  `batch`'s Rules names the messages it covers and the worker's end message as its one exception.
 
 ## Close
 
@@ -236,7 +242,7 @@ the workers, before the lead's `plan-2026-12-18`.
   `batch`, `sprint-start`, `sprint-close` and `task` gain the lessons their steps need (the Log's review, rule by
   rule). `docs/workflow.md` keeps only this repo's rules (188 → 99 lines), `CLAUDE.md` its own lessons and pointers
   (438 → 373 lines, its product rules unchanged). `workflow-plugin.test.ts` guards the skills' words by line. T5-135's
-  two gaps are closed (P7). In a throwaway Python repo, *quill*, `/canopy:task` started and closed a task with
+  two gaps are closed (P7), and T5-145's (P8). In a throwaway Python repo, *quill*, `/canopy:task` started and closed a task with
   `uv run pytest` and GitHub found from the repo (P6). 5.27's head is merged in, keeping both.
 - **Tests:** TESTS
 - **Manual verification:** P6's task trial passed before the merge (the Log). The batch half of the brief's *Trial*
@@ -259,6 +265,10 @@ the workers, before the lead's `plan-2026-12-18`.
     target: T5-135
     change: 🟢, folded into 5.28 (P7)
     rationale: the lead's boundary folded it in; both gaps worded for any repo
+  - action: reshape
+    target: T5-145
+    change: 🟢, folded into 5.28 (P8)
+    rationale: the lead folded it in mid-batch; the cap names what it covers, for any repo
   - action: add
     target: a follow-up, no id
     change: the default for a docs-only push after a passed gate, in conventions' table of rules

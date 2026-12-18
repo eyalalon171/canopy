@@ -267,7 +267,10 @@ hand.
 ## Rules
 
 - **One notice, one action at most.** The lead doesn't restate a notice to a worker; Canopy already told it.
-- **A message between sessions is five lines at most**, with no boilerplate.
+- **A message between sessions is five lines at most**, with no boilerplate: a finding, a question, an answer, a
+  scope or a correction, a head pushed. **A worker's end message is the one exception**: its rows, its Changelog
+  line, its follow-ups and its manual check go whole, in one message, each on lines of its own and nothing else, as
+  `/canopy:task close` and `/canopy:sprint-close` send it.
 - **Nothing lands on the default branch while a train is out** but the lead's own Markdown; a code merge from
   elsewhere voids the train.
 - **Never merge, delete a branch or remove a worktree without the user's yes.** The mode the user chose at the
