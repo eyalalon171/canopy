@@ -307,6 +307,7 @@ script, left out of 2.4's Settings, moved to sprint 5.2 (maintainer, 2026-12-08)
 | T4-76 | T4-68's lint sees only an ask's buttons as a target still being drawn; Plans' rows, Settings' pages and menus are still clicked bare in some specs | ⚪ | T4-68 (the batch of 2026-12-18); class e2e-budget | Widen the lint to those targets, or a typed rule; low | |
 | T4-77 | `canopy.spec.ts:119` (12.2 s) and `batch-coordination.spec.ts:121` (8.8 s) stay over the 8 s budget at 4 workers, T4-35's documented long tests | ⚪ | T4-68 (the batch of 2026-12-18); class e2e-budget | Split each, or keep T4-35's reasons in the spec; low | |
 | T4-78 | `messages.spec.ts`' relaunch test stopped a session before Canopy saved its prompt, once in T4-68's runs (no card to reopen; it raced the faster `typeLine`); fixed with a label wait | ⚪ unconfirmed | T4-68 (the batch of 2026-12-18); no class | Look for other specs that Stop right after a prompt without waiting for its label | |
+| T4-79 | `pnpm ci:report` needs `.nvmrc`'s Node 24, and the Mac had none (Homebrew's `node@24` links Node 25.2.1); the batch's gate ran on a scratch download | ⚪ | the batch of 2026-12-18's retro; no class | Say in CONTRIBUTING.md how to get the gate's Node, or have `ci:report`'s refusal name a command that does | |
 
 ### 5 — Plans
 
@@ -498,6 +499,8 @@ workflow as a per-repo plugin, 5.4 the session API, in that order.
 | T5-149 | A batch's end, a gone lead and a start's takeover of a closed lead write no *Activity* line for the old lead: `leadChanged` fires only for a mark, a start and *No lead* | ⚪ | T5-142 (the batch of 2026-12-18); class activity-misses | A `leadLine` for each, or say in T7-51's list why not; low | |
 | T5-150 | A closed lead is told nothing when its batch ends, while *No lead* and a mark queue their notice for it: reopened, it still thinks it leads (`#changeLead`'s `done`) | ⚪ | T5-142 (the batch of 2026-12-18); class lead-change | Queue the end notice for a closed lead too, or say why not in ADR 0024 | |
 | T5-151 | After `/canopy:task close`'s 🟢 row push, a repo whose rules don't say whether a docs-only push needs the gate again gets the check alone, and CI on that commit goes unwatched | ⚪ unconfirmed | 5.28's task trial in a Python repo (the batch of 2026-12-18); no class | A default in `conventions.md`'s table of rules: watch the runs the push starts | |
+| T5-152 | GitHub refuses a car with several merge bases that git merges to the gated tree (#268 with four, #265 with two; twice before): the skill's fix sends a worker to merge `main` in | ⚪ | the batch of 2026-12-18's retro; no class | The batch skill: the lead pushes the merge commit of the gated tree, titled as the host's, when the host refuses; and a worker merges in only the branch right before it, never every sibling | |
+| T5-153 | A branch that removes a field or export breaks a sibling's new code with no text conflict, so the lead's merge-tree trial passes it to the gate (T7-52's `BatchDeps.realpath`, T7-51's test) | ⚪ | the batch of 2026-12-18's retro; no class | The batch skill's trial typechecks the chained trial tree at each *ready*, or greps the other branches for each name a branch removes; say which in `docs/workflow.md` → batch | |
 
 ### 6 — Phone
 
@@ -665,6 +668,7 @@ Bug classes: a kind of fault that came back in more than one follow-up, each wit
 ## Changelog
 
 ### 2026-12-18 — the follow-ups brief and its batch
+- add: the batch of 2026-12-18's retro (`docs/batches/2026-12-18.md`); T4-79, T5-152 and T5-153 ⚪, its findings
 - reshape: the batch of 2026-12-18, nine tasks and sprints 5.27 and 5.28, a train of twelve with the lead's plan branch last; T7-38, T7-49 and T5-135 folded in at its start, T5-145 mid-batch (maintainer)
 - reshape: T4-63 🟢 with T7-38: *Fly* reveals a waiting dialog again after a resize, and `fly.spec.ts` :2238, :1008 and :1122 wait for the state that lasts (#267)
 - reshape: T4-64 🟢, the fake sends an allowed tool's PostToolUse before the next typed line, and the full-auto count test clicks its row again (#264)
