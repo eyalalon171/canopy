@@ -209,14 +209,14 @@ file wins.
   `pnpm ci:report`, which runs the same itself (maintainer, 2026-12-12, T5-27): T5-27's close ran the whole e2e suite
   twice in ten minutes, once as the warning run and once as the gate. **The gate
   for a sprint or task PR is `pnpm ci:report`** (maintainer, 2026-12-09, T4-8): on the PR's pushed head, with a clean
-  tree and one run at a time, it runs `pnpm check` then `pnpm e2e` in a throwaway clone (its own install, a scrubbed
-  environment, `.nvmrc`'s Node) and `pnpm check` in a new Ubuntu 24.04 container (Docker, on this Mac's own CPU: arm64
-  natively on Apple silicon since sprint 4.4, `--linux-platform amd64` for GitHub's), and posts each exit code to that
-  commit as the `ci:local (macOS)` and `ci:local (Linux)` statuses, each naming the tree it checked. **Each test runs
+  tree and one run at a time, it runs `pnpm check` then `pnpm e2e` on the Mac in a throwaway clone (its own install,
+  a scrubbed environment, `.nvmrc`'s Node, whose refusal names a command that gets it, T4-79), and posts the exit
+  code to that commit as the `ci:local (macOS)` status, naming the tree it checked. Its Linux half went with Linux's
+  release (maintainer, 2026-12-18, T4-88, #274; ADR 0016). **Each test runs
   once where it counts** (maintainer, 2026-12-13, sprint 4.4): the full e2e suite runs in the gate and in the release's
   tag run, and nowhere else. GitHub's runners don't run for a PR from a branch of this repo. CI's Ubuntu job runs on a
   contributor's PR (from a fork) when it is opened ready or marked ready, on demand, and on a push to `main`, where it
-  stops at once when a `ci:local (Linux)` success on a commit the push brought in names the pushed tree: a direct push
+  stops at once when a `ci:local (macOS)` success on a commit the push brought in names the pushed tree: a direct push
   the gate never saw still runs `pnpm check`. Its macOS job runs only on a contributor's PR labelled `macos-e2e`; its
   nightly and on-demand e2e runs went in sprint 4.4. **No push to a PR runs CI** (maintainer, 2026-12-05). A sprint or
   task PR stays a draft until its close is committed (sprint 1.5 retro), and the gate runs once, before the close
@@ -224,8 +224,8 @@ file wins.
   and only once it passes the close (the 🟢 row, the sprint file: Markdown) committed and pushed, `pnpm ci:report` run
   on it once more, and the PR marked ready. **A Markdown-only change skips the full run on its own** (maintainer,
   2026-12-05, sprint 2.2 close; automatic since sprint 4.4): when only `*.md` outside `src/`, `e2e/`, `tools/` and
-  `scripts/` changed since the last tree both statuses passed on (or since `origin/main` for a train, or a branch never
-  gated), `pnpm ci:report` runs `pnpm check` alone on the Mac, about a minute, and posts both statuses, saying so;
+  `scripts/` changed since the last tree the status passed on (or since `origin/main` for a train, or a branch never
+  gated), `pnpm ci:report` runs `pnpm check` alone on the Mac, about a minute, and posts the status, saying so;
   `--full` runs everything. So a push after the green run, the close included, gets `pnpm ci:report` again, and the
   merge's push to `main` finds its tree. (`pnpm ci` is pnpm's own clean install, not this.) **In a lead's batch the gate is
   the train's** (sprint 5.18): `pnpm ci:report --train` once on the train's commit; a worker runs only its changed
