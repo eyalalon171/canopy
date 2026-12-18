@@ -90,10 +90,12 @@ the skills and `plugin/reference/conventions.md`; its sprint file's Log has the 
 
 - **Install** with `pnpm install --frozen-lockfile` in each new worktree; pnpm's store is shared, so it's fast.
   **In Canopy, `.canopy/setup.sh` is that install** (maintainer, 2026-12-12, T5-32): worktrees started through
-  `start_sessions` get it from the repo's setup script. **Canopy links the main folder's local files itself**
-  (maintainer, 2026-12-12, T5-45, ADR 0009 amended): every worktree it makes gets links to the repo folder's
-  `.claude/settings.local.json` and each top-level `.env*` that git ignores there, before the setup script runs, so
-  the script makes none. A worktree made by hand gets them from `/canopy:worktree`.
+  `start_sessions` get it from the repo's setup script. **Canopy copies the main folder's `.env*` itself**
+  (maintainer, 2026-12-12, T5-45; copies since T5-54; ADR 0009 amended): every worktree it makes gets a copy of each
+  top-level `.env*` that git ignores there, before the setup script runs, so the script makes none. **And no
+  `.claude/settings.local.json`** (maintainer, 2026-12-18, T5-140): Claude Code reads the main folder's from a
+  worktree and saves its rules there (`pnpm e1 checks`' `worktree-rules`). A worktree made by hand gets the same from
+  `/canopy:worktree`.
 - **Side by side:** `pnpm e2e` and a launch by hand use a temporary data folder and a hidden window (`CLAUDE.md` →
   *Never touch the maintainer's own Canopy*), so several worktrees run them at once. Never `pnpm dev`.
 - **A task in its worktree** runs `pnpm check` before calling it done, and is gated as *task* above.
