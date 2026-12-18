@@ -158,6 +158,11 @@ export interface LaunchOptions {
    */
   readonly canopySession?: boolean;
   readonly env?: Record<string, string>;
+  /**
+   * Chromium's device scale factor, whatever the screen's own (`--force-device-scale-factor`): the README's screenshots
+   * take 2, so a run on a 1x display still makes 2x images (v0.6.0's first run made them at half size).
+   */
+  readonly scale?: number;
 }
 
 /** Launches the built app (`out/`) hidden, with its own app data and stubbed dialogs. */
@@ -190,8 +195,12 @@ export async function launchCanopy(options: LaunchOptions): Promise<Run> {
     // The screenshot script launches outside a test.
   }
   recordLaunch(spec);
+  const scaleArgs =
+    options.scale === undefined ? [] : [`--force-device-scale-factor=${String(options.scale)}`];
   const app = await electron.launch({
-    ...(PACKAGED === '' ? { args: ['.'], cwd: ROOT } : { executablePath: PACKAGED }),
+    ...(PACKAGED === ''
+      ? { args: ['.', ...scaleArgs], cwd: ROOT }
+      : { executablePath: PACKAGED, args: scaleArgs }),
     env: {
       ...env,
       PATH: `${options.bin ?? FAKE_AGENT}${delimiter}${env['PATH'] ?? ''}`,

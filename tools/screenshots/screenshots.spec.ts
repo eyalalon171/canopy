@@ -263,6 +263,7 @@ test('screenshots of the window', async () => {
   demoUsage(join(workLink, 'data'), weather, notes);
 
   const { app, page } = await launchCanopy({
+    scale: 2,
     data: join(workLink, 'data'),
     pick: weather,
     claudeConfigDir: join(work, 'claude-config'),
@@ -557,6 +558,7 @@ test('screenshots of a lead’s batch', async () => {
     }),
   );
   const { app, page } = await launchCanopy({
+    scale: 2,
     data,
     pick: repo,
     claudeConfigDir: join(work, 'plan-claude-config'),
