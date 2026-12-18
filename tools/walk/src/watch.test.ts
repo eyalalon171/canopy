@@ -13,8 +13,11 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Step } from '../page/logic.ts';
 import {
+  batchLines,
   cut,
   gitLines,
+  marksFile,
+  readMarks,
   parseSince,
   readGit,
   StepMatcher,
@@ -24,6 +27,10 @@ import {
 } from './watch.ts';
 
 const FIXTURE = join(import.meta.dirname, '..', 'fixture', 'walk.fixture.json');
+/** T4-82's: cut from T4-81's walk. */
+const GAPS = join(import.meta.dirname, '..', 'fixture', 't4-82.fixture.json');
+/** A transcript's lines from T4-81's walk: a prompt and a message Claude Code queued and took in mid-turn. */
+const QUEUED = join(import.meta.dirname, '..', 'fixture', 'queued.jsonl');
 /** `pnpm transcript`'s own fixture: transcripts cut from a real run, keeping only the fields it reads. */
 const TRANSCRIPT = join(
   import.meta.dirname,
@@ -45,6 +52,14 @@ interface Fixture {
   readonly batchPassed: unknown;
 }
 const fixture = JSON.parse(readFileSync(FIXTURE, 'utf8')) as Fixture;
+interface Gaps {
+  readonly batchBefore: unknown;
+  readonly batchAfter: unknown;
+  readonly turnRows: readonly unknown[];
+  readonly steps: Step[];
+  readonly marks: unknown;
+}
+const gaps = JSON.parse(readFileSync(GAPS, 'utf8')) as Gaps;
 const jsonl = (rows: readonly unknown[]): string =>
   rows.map((r) => `${JSON.stringify(r)}\n`).join('');
 /** Each line without its `HH:MM:SS `, which is the local time. */
@@ -153,6 +168,54 @@ describe('pnpm walk watch (P3)', () => {
     expect(lines.filter((l) => l.startsWith('activity'))).toHaveLength(4);
   });
 
+  it('prints a prompt or message Claude Code queued mid-turn (T4-82 a)', () => {
+    const all = readFileSync(QUEUED, 'utf8').split('\n');
+    writeFileSync(transcript, all.slice(0, 1).join('\n') + '\n');
+    const watcher = new Watcher(data, { projects, git: noGit });
+    expect(watcher.poll()).toEqual([]);
+    writeFileSync(transcript, all.join('\n'));
+    const lines = bare(watcher.poll());
+    expect(lines).toEqual([
+      `transcript repo/Session 1 message from quill-T1-5 «Correction to my T1-5 end message: "#6/T1-4" was a guess at T1-4's PR number; I didn't check it.» (queued mid-turn)`,
+      "transcript repo/Session 1 prompt «When the train passes its gate, wait for me to type go before you call Canopy's merge tool.» (queued mid-turn)",
+    ]);
+    // Step 24's own check, which the walk's line never met.
+    expect(lines[1]).toMatch(/transcript repo\/Session 1 prompt «When the train passes/);
+    expect(watcher.poll()).toEqual([]);
+  });
+
+  it('prints a list that gains its first item as added (T4-82 b)', () => {
+    expect(batchLines(gaps.batchBefore, gaps.batchAfter)).toEqual([
+      'batch branches[task-t1-5-char-count-text-the-number].after[0].on = "T1-4"',
+      'batch branches[task-t1-5-char-count-text-the-number].after[0].why = "Chain: both add to the end of quill/text.py, quill/__init__.py and tests/test_text.py"',
+      'batch branches[task-t1-5-char-count-text-the-number].after[0].at = 1797616709749',
+      'batch trains[quill].told[0] = "built:a8279d0845ebe176832359a621ceaf789e3858f4"',
+    ]);
+    // A list that loses its last item says so, and its items are gone.
+    expect(batchLines(gaps.batchAfter, gaps.batchBefore)).toContain(
+      'batch trains[quill].told = []',
+    );
+  });
+
+  it('prints a turn row appended again only when a field its line shows changed (T4-82 d)', () => {
+    writeFileSync(join(data, 'activity', '2026-12-18.jsonl'), '');
+    const watcher = new Watcher(data, { projects, git: noGit });
+    watcher.poll();
+    const [first, again] = gaps.turnRows;
+    appendFileSync(join(data, 'activity', '2026-12-18.jsonl'), jsonl([first, again]));
+    expect(bare(watcher.poll())).toEqual([
+      'activity turn birch-session-2 done from user «Run git add -A with Bash, then answer done.» → «Done. I ran `git add -A`; it printed nothing.» tools Bash×1',
+    ]);
+    // The same turn with a new reply prints again, marked so.
+    appendFileSync(
+      join(data, 'activity', '2026-12-18.jsonl'),
+      jsonl([{ ...(again as object), reply: 'done' }]),
+    );
+    expect(bare(watcher.poll())).toEqual([
+      'activity turn birch-session-2 done (again) from user «Run git add -A with Bash, then answer done.» → «done» tools Bash×1',
+    ]);
+  });
+
   it('cuts a prompt or reply to 120 characters on one line', () => {
     const long = `${'word '.repeat(40)}\nnext line`;
     expect(cut(long)).toHaveLength(120);
@@ -255,19 +318,46 @@ describe('--steps: the next open step (P3, the step found from what happens)', (
       },
     },
   ];
-  it('matches each line against the next open step only, and moves on when it passes', () => {
-    const m = new StepMatcher(steps);
+  it("matches each line against the page's next open step only, once until its mark changes", () => {
+    let marks: Record<string, 'pass' | 'fail' | undefined> = {};
+    const m = new StepMatcher(steps, () => marks);
     expect(m.match('09:00:00 activity window fly x')).toBeUndefined(); // s14's, while s13 is open
-    expect(m.match('09:00:01 transcript birch/Session 1 tool Bash «touch long.txt»')).toBe(
-      'step 1 (s13) passes? Bash dialog waits',
-    );
+    const bash = '09:00:01 transcript birch/Session 1 tool Bash «touch long.txt»';
+    expect(m.match(bash)).toBe('step 1 (s13) passes? Bash dialog waits');
+    expect(m.match(bash)).toBeUndefined(); // said once
+    // Not marked on the page yet: s13 stays the open step.
+    expect(m.match('09:00:02 activity turn Session 1 failed «x»')).toBeUndefined();
+    marks = { s13: 'pass' };
     expect(m.match('09:00:02 activity turn Session 1 failed «x»')).toBe(
+      'step 2 (s14) FAILS? buttons in view',
+    );
+    marks = { s13: 'pass', s14: 'fail' };
+    expect(m.match('09:00:03 activity turn Session 1 failed «x»')).toBe(
       'step 2 (s14) FAILS? buttons in view',
     );
   });
   it('starts from --from', () => {
-    expect(new StepMatcher(steps, 's14').match('activity window fly')).toBe(
+    expect(new StepMatcher(steps, () => ({}), 's14').match('activity window fly')).toBe(
       'step 2 (s14) passes? buttons in view',
     );
+  });
+  it("follows the page's marks past a step with no pattern (T4-82 c)", () => {
+    // T4-81's walk from step 24, the page's marks before step 32's line: the watcher's own count had stuck behind.
+    const m = new StepMatcher(gaps.steps, () => readMarks(gaps.marks), 's24');
+    expect(m.match('20:34:54 transcript birch/Session 2 answer «blue»')).toBe(
+      "step 6 (t1) FAILS? birch Session 2's answer in its transcript.",
+    );
+  });
+  it('reads --marks again when the file changes', () => {
+    const file = join(dir, 'marks.json');
+    const marks = marksFile(file);
+    expect(marks()).toEqual({});
+    writeFileSync(file, JSON.stringify({ claude: { s13: { status: 'pass' } } }));
+    expect(marks()).toEqual({ s13: 'pass' });
+    writeFileSync(
+      file,
+      JSON.stringify({ steps: { s13: { status: 'fail' } }, claude: { s13: { status: 'pass' } } }),
+    );
+    expect(marks()).toEqual({ s13: 'fail' }); // the user's mark wins
   });
 });

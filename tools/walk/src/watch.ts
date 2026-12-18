@@ -1,5 +1,6 @@
 /**
- * `pnpm walk watch <data folder> [--steps <steps.json>] [--from <step id>] [--since <time>] [--projects <folder>]`
+ * `pnpm walk watch <data folder> [--steps <steps.json> --marks <marks.json>] [--from <step id>] [--since <time>]
+ * [--projects <folder>]`
  * (sprint 4.5, P3): one line per event a watched walk leaves behind, for Claude's Monitor to read as the user walks.
  *
  * - A new *Activity* row (`<data>/activity/*.jsonl`): a turn's end (its start is the transcript's prompt), a session
@@ -7,14 +8,16 @@
  * - A message's new status in `<data>/messages.json`.
  * - A change in `<data>/batch.json`, field by field.
  * - A prompt, message, notice, tool call, tool result or answer in the transcript of a session of
- *   `<data>/sessions.json` (read as `pnpm transcript` reads it).
+ *   `<data>/sessions.json` (read as `pnpm transcript` reads it), and a prompt or message Claude Code queued and took
+ *   into a turn while it ran, which ends `(queued mid-turn)`.
  * - A repo's `HEAD` or branch change, in each folder of `<data>/repos.json` and each session's folder (its worktrees).
  *
  * Nothing from outside the data folder's sessions and repos is printed, and every prompt, reply or text is cut to 120
  * characters on one line. It reads, and writes nothing; its `git` reads take no lock (`GIT_OPTIONAL_LOCKS=0`).
  *
  * With `--steps`, a line that a step's `check` matches is followed by a `step` line: `step 14 (s14) passes?` for the
- * next open step from `--from`, which Claude confirms on the page. `--since` (an ISO time or epoch ms) prints the
+ * page's next open step from `--from`, which Claude confirms on the page. The page's marks come from `--marks`, a file
+ * Claude keeps of the page's data (`readMarks`), read again whenever it changes. `--since` (an ISO time or epoch ms) prints the
  * Activity rows and transcript events from then on at the start: a re-armed watch picks up where the last one ended.
  */
 import { execFileSync } from 'node:child_process';
@@ -30,7 +33,16 @@ import {
   type Event,
   type Session,
 } from '../../transcript/src/transcript.ts';
-import { checkEvent, nextOpen, validateWalk, type Step } from '../page/logic.ts';
+import {
+  checkEvent,
+  isClaudeMark,
+  isUserMark,
+  markOf,
+  nextOpen,
+  validateWalk,
+  type Mark,
+  type Step,
+} from '../page/logic.ts';
 
 /** The longest text in a line, in characters. */
 export const CUT = 120;
@@ -180,7 +192,12 @@ export function batchLines(before: unknown, after: unknown): string[] {
     if (old === undefined) lines.push(`batch ${path} = ${cut(v)}`);
     else if (old !== v) lines.push(`batch ${path} ${cut(old, 50)} → ${cut(v)}`);
   }
-  for (const path of was.keys()) if (!now.has(path)) lines.push(`batch ${path} removed`);
+  for (const [path, v] of was) {
+    if (now.has(path)) continue;
+    // T4-82: a list that gained its first item had `path = []`; its items print as added, and the list isn't gone.
+    if (v === '[]' && [...now.keys()].some((k) => k.startsWith(`${path}[`))) continue;
+    lines.push(`batch ${path} removed`);
+  }
   return lines;
 }
 
@@ -204,6 +221,46 @@ export function transcriptLine(who: string, event: Event): string {
     case 'result':
       return `transcript ${who} result ${event.name} ${event.error ? 'error' : 'ok'} ${quote(event.text)}`;
   }
+}
+
+/** What a line says of a prompt Claude Code queued while a turn ran: it marks the line's end, after the quote. */
+export const QUEUED = '(queued mid-turn)';
+
+/**
+ * The prompts and messages Claude Code queued while a turn ran and took into that turn (T4-82): such a prompt has no
+ * `user` line of its own, only an `attachment` line of type `queued_command` (its `queue-operation` is a `remove`,
+ * `absorbed_mid_turn`), which `parseTranscript` skips. Read of that line: `type`, `isSidechain`, `timestamp`, and
+ * `attachment`'s `type`, `prompt` and `origin` (`kind`, `name`, `body`), as Claude Code 2.1.346 writes them.
+ */
+export function queuedEvents(lines: readonly string[]): Event[] {
+  const events: Event[] = [];
+  for (const line of lines) {
+    if (line.trim() === '') continue;
+    let record: unknown;
+    try {
+      record = JSON.parse(line);
+    } catch {
+      continue;
+    }
+    if (!isObject(record) || record['type'] !== 'attachment' || record['isSidechain'] === true)
+      continue;
+    const attachment = record['attachment'];
+    if (!isObject(attachment) || attachment['type'] !== 'queued_command') continue;
+    const at = str(record['timestamp']);
+    const origin = isObject(attachment['origin']) ? attachment['origin'] : {};
+    if (origin['kind'] === 'peer')
+      events.push({
+        kind: 'message',
+        at,
+        from: str(origin['name']) || '?',
+        text: str(origin['body']),
+      });
+    else if (origin['kind'] === 'task-notification')
+      events.push({ kind: 'notice', at, text: str(attachment['prompt']) });
+    else if (str(attachment['prompt']).trim() !== '')
+      events.push({ kind: 'prompt', at, text: str(attachment['prompt']) });
+  }
+  return events;
 }
 
 /** What git says of a folder: its `HEAD`, its branch, and (for a repo's own folder) its branches. */
@@ -357,10 +414,11 @@ export interface WatchOptions {
 export class Watcher {
   private first = true;
   private readonly activityOffsets = new Map<string, number>();
-  private readonly turnIds = new Set<string>();
+  /** Each turn's line as last shown (T4-82): a row appended again prints only when the line changed. */
+  private readonly turnLines = new Map<string, string>();
   private messages = new Map<string, Message>();
   private batch: unknown;
-  private readonly transcripts = new Map<string, { size: number; seen: number }>();
+  private readonly transcripts = new Map<string, { size: number; seen: number; queued: number }>();
   private readonly gits = new Map<string, GitState | undefined>();
 
   private readonly data: string;
@@ -408,8 +466,16 @@ export class Watcher {
         }
         if (!isObject(row)) continue;
         const id = str(row['id']);
-        const again = row['kind'] === 'turn' && this.turnIds.has(id);
-        if (row['kind'] === 'turn') this.turnIds.add(id);
+        let again = false;
+        if (row['kind'] === 'turn') {
+          // Canopy appends a turn's row again under its id when the turn changes, its spend most often, which no line
+          // shows: printed again only when a field it shows changed.
+          const shown = activityLine(row, false) ?? '';
+          const was = this.turnLines.get(id);
+          this.turnLines.set(id, shown);
+          if (was === shown) continue;
+          again = was !== undefined;
+        }
         const at = typeof row['at'] === 'number' ? row['at'] : Date.now();
         if (this.first && (since === undefined || at < since)) continue;
         const out = activityLine(row, again);
@@ -445,18 +511,28 @@ export class Watcher {
         const size = statSync(file).size;
         const known = this.transcripts.get(file);
         if (known !== undefined && known.size === size) continue;
-        const events = parseTranscript(readFileSync(file, 'utf8').split('\n')).events;
+        const lines = readFileSync(file, 'utf8').split('\n');
+        const events = parseTranscript(lines).events;
+        const queued = queuedEvents(lines);
         // A session that appears mid-walk prints from its start; one there at the start, from `since` on.
-        const seen =
-          known?.seen ??
+        const start = (list: readonly Event[], known: number | undefined): number =>
+          known ??
           (this.first
             ? since === undefined
-              ? events.length
-              : events.filter((e) => Date.parse(e.at) < since).length
+              ? list.length
+              : list.filter((e) => Date.parse(e.at) < since).length
             : 0);
+        const seen = start(events, known?.seen);
+        const seenQueued = start(queued, known?.queued);
         for (const e of events.slice(seen))
           add(Date.parse(e.at) || Date.now(), transcriptLine(who, e));
-        this.transcripts.set(file, { size, seen: Math.max(seen, events.length) });
+        for (const e of queued.slice(seenQueued))
+          add(Date.parse(e.at) || Date.now(), `${transcriptLine(who, e)} ${QUEUED}`);
+        this.transcripts.set(file, {
+          size,
+          seen: Math.max(seen, events.length),
+          queued: Math.max(seenQueued, queued.length),
+        });
       }
     }
   }
@@ -478,27 +554,75 @@ export class Watcher {
   }
 }
 
-/** The `step` lines for one event line: the next open step's check, which moves on once it passes. */
+/** Each step's mark as the page counts it (`markOf`), from the page's data: `steps/<id>` and `claude/<id>`. */
+export type Marks = Readonly<Record<string, Mark['status']>>;
+
+/**
+ * `--marks`' file (T4-82): the page's data, `{ "steps": { "<id>": <user mark> }, "claude": { "<id>": <Claude's
+ * mark> } }`, as Claude reads it with `db_list` and writes it with `db_write`; a step with neither is open.
+ */
+export function readMarks(data: unknown): Marks {
+  const marks: Record<string, Mark['status']> = {};
+  if (!isObject(data)) return marks;
+  const users = isObject(data['steps']) ? data['steps'] : {};
+  const claudes = isObject(data['claude']) ? data['claude'] : {};
+  for (const id of new Set([...Object.keys(users), ...Object.keys(claudes)])) {
+    const user = users[id];
+    const claude = claudes[id];
+    marks[id] = markOf(
+      isUserMark(user) ? user : undefined,
+      isClaudeMark(claude) ? claude : undefined,
+    ).status;
+  }
+  return marks;
+}
+
+/**
+ * The `step` lines for one event line: what it says of the page's next open step (T4-82: the page's marks, never
+ * the watcher's own matches, which ran ahead of a step Claude hadn't confirmed and stuck at one with no pattern).
+ * A step's verdict prints once until its mark changes.
+ */
 export class StepMatcher {
-  private readonly marks: Record<string, 'pass' | 'fail' | undefined> = {};
+  private readonly said = new Map<string, string>();
 
   private readonly steps: readonly Step[];
+  private readonly marks: () => Marks;
   private readonly from: string | undefined;
 
-  constructor(steps: readonly Step[], from?: string) {
+  constructor(steps: readonly Step[], marks: () => Marks, from?: string) {
     this.steps = steps;
+    this.marks = marks;
     this.from = from;
   }
 
   match(line: string): string | undefined {
-    const step = nextOpen(this.steps, this.marks, this.from);
+    const marks = this.marks();
+    const step = nextOpen(this.steps, marks, this.from);
     if (step === undefined) return undefined;
     const verdict = checkEvent(step, line);
     if (verdict === undefined) return undefined;
-    this.marks[step.id] = verdict;
+    const key = `${verdict} ${String(marks[step.id])}`;
+    if (this.said.get(step.id) === key) return undefined;
+    this.said.set(step.id, key);
     const n = this.steps.indexOf(step) + 1;
     return `step ${String(n)} (${step.id}) ${verdict === 'pass' ? 'passes?' : 'FAILS?'} ${step.check.says}`;
   }
+}
+
+/** `--marks`' file, read again whenever it changed; a missing or half-written file keeps the last marks read. */
+export function marksFile(file: string): () => Marks {
+  let stamp = '';
+  let marks: Marks = {};
+  return () => {
+    if (!existsSync(file)) return marks;
+    const { mtimeMs, size } = statSync(file);
+    if (`${String(mtimeMs)} ${String(size)}` === stamp) return marks;
+    const data = readJson(file);
+    if (data === undefined) return marks;
+    stamp = `${String(mtimeMs)} ${String(size)}`;
+    marks = readMarks(data);
+    return marks;
+  };
 }
 
 /** `--since`: an ISO time, an epoch in ms, or a `HH:MM` today. */
@@ -515,7 +639,7 @@ export function parseSince(text: string, today = new Date()): number | undefined
 }
 
 const USAGE =
-  'usage: pnpm walk watch <data folder> [--steps <steps.json>] [--from <step id>] [--since <time>] [--projects <folder>] [--every <ms>]';
+  'usage: pnpm walk watch <data folder> [--steps <steps.json> --marks <marks.json>] [--from <step id>] [--since <time>] [--projects <folder>] [--every <ms>]';
 
 export async function watchMain(argv: readonly string[]): Promise<number> {
   const { values, positionals } = parseArgs({
@@ -523,6 +647,7 @@ export async function watchMain(argv: readonly string[]): Promise<number> {
     allowPositionals: true,
     options: {
       steps: { type: 'string' },
+      marks: { type: 'string' },
       from: { type: 'string' },
       since: { type: 'string' },
       projects: { type: 'string' },
@@ -545,7 +670,13 @@ export async function watchMain(argv: readonly string[]): Promise<number> {
     return 2;
   }
   let matcher: StepMatcher | undefined;
-  if (values.steps !== undefined) {
+  if ((values.steps === undefined) !== (values.marks === undefined)) {
+    console.error(
+      `--steps and --marks go together: a step line follows the page's marks\n${USAGE}`,
+    );
+    return 2;
+  }
+  if (values.steps !== undefined && values.marks !== undefined) {
     const { walk, errors } = validateWalk(
       JSON.parse(readFileSync(values.steps, 'utf8')) as unknown,
     );
@@ -553,7 +684,7 @@ export async function watchMain(argv: readonly string[]): Promise<number> {
       console.error(`${values.steps}: ${errors.join('; ')}`);
       return 1;
     }
-    matcher = new StepMatcher(walk.steps, values.from);
+    matcher = new StepMatcher(walk.steps, marksFile(values.marks), values.from);
   }
   const every = Number(values.every ?? '1000');
   const watcher = new Watcher(data, {

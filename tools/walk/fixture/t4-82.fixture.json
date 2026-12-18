@@ -1,0 +1,139 @@
+{
+  "_comment": "T4-82: cut from T4-81's walk (2026-12-18), keeping only the fields `pnpm walk watch` reads. The walk's data folder was removed after it, so batch.json's and the Activity rows' values are the ones its watch printed (branch and train as `KeptBranch` and `KeptTrain` keep them, src/main/batch/store.ts); spendUsd, which no line shows, is the one field a repeated turn row changed in every repeat of that day's Activity; the turn's id and spend are placeholders. The steps are the walk's own from step 24 on (their ids and checks; t1, step 32, as it was before its fix, wrong on purpose), and the marks the page held before step 32's line.",
+  "batchBefore": {
+    "version": 1,
+    "branches": [
+      {
+        "repoPath": "/work/quill",
+        "branch": "task-t1-5-char-count-text-the-number",
+        "after": [],
+        "seenAhead": false,
+        "told": [],
+        "batchedAt": 1797616683225
+      }
+    ],
+    "trains": [{ "repoPath": "/work/quill", "told": [] }]
+  },
+  "batchAfter": {
+    "version": 1,
+    "branches": [
+      {
+        "repoPath": "/work/quill",
+        "branch": "task-t1-5-char-count-text-the-number",
+        "after": [
+          {
+            "on": "T1-4",
+            "why": "Chain: both add to the end of quill/text.py, quill/__init__.py and tests/test_text.py",
+            "at": 1797616709749
+          }
+        ],
+        "seenAhead": false,
+        "told": [],
+        "batchedAt": 1797616683225
+      }
+    ],
+    "trains": [
+      { "repoPath": "/work/quill", "told": ["built:a8279d0845ebe176832359a621ceaf789e3858f4"] }
+    ]
+  },
+  "turnRows": [
+    {
+      "kind": "turn",
+      "id": "5b0c2a1e-7d43-4c6f-9a8e-2f1d3c4b5a69",
+      "at": 1797616124000,
+      "sessionName": "birch-session-2",
+      "ending": "done",
+      "from": "user",
+      "prompt": "Run git add -A with Bash, then answer done.",
+      "reply": "Done. I ran `git add -A`; it printed nothing.",
+      "tools": [{ "name": "Bash", "count": 1 }],
+      "calls": [],
+      "files": []
+    },
+    {
+      "kind": "turn",
+      "id": "5b0c2a1e-7d43-4c6f-9a8e-2f1d3c4b5a69",
+      "at": 1797616124000,
+      "sessionName": "birch-session-2",
+      "ending": "done",
+      "from": "user",
+      "prompt": "Run git add -A with Bash, then answer done.",
+      "reply": "Done. I ran `git add -A`; it printed nothing.",
+      "tools": [{ "name": "Bash", "count": 1 }],
+      "calls": [],
+      "files": [],
+      "spendUsd": 0.04
+    }
+  ],
+  "steps": [
+    {
+      "id": "s24",
+      "sec": "g",
+      "do": "",
+      "see": "",
+      "check": {
+        "says": "The lead reopened, its waiting messages delivered, and its answer that it waits for go.",
+        "pass": ["transcript quill/Session 1 prompt «When the train passes"]
+      }
+    },
+    {
+      "id": "s25",
+      "sec": "g",
+      "do": "",
+      "see": "",
+      "check": {
+        "says": "The worker's message to the lead with its row and Changelog line; its branch's diff holds no roadmap change.",
+        "pass": ["transcript quill/\\S+ tool \\S*message"]
+      }
+    },
+    {
+      "id": "s26",
+      "sec": "g",
+      "do": "",
+      "see": "",
+      "check": {
+        "says": "The train passed in batch.json; after Claude's relaunch, each reopened tile's pills on screen.",
+        "pass": ["batch .*passed"]
+      }
+    },
+    {
+      "id": "s27",
+      "sec": "h",
+      "do": "",
+      "see": "",
+      "check": { "says": "walk-copies.sh's output; the three settings files read." }
+    },
+    {
+      "id": "s28",
+      "sec": "h",
+      "do": "",
+      "see": "",
+      "check": {
+        "says": "The lead's merge with no ask, its notice merged as tested, and the three PRs merged on GitHub.",
+        "pass": ["activity call \\S+ merge ok"]
+      }
+    },
+    {
+      "id": "t1",
+      "sec": "i",
+      "do": "",
+      "see": "",
+      "check": {
+        "says": "birch Session 2's answer in its transcript.",
+        "pass": ["transcript birch/Session 2 answer «green"],
+        "fail": ["transcript birch/Session 2 answer «blue"]
+      }
+    }
+  ],
+  "marks": {
+    "steps": { "s27": { "status": "pass", "at": 1797618900000 } },
+    "claude": {
+      "s24": { "status": "pass", "evidence": "the prompt in its transcript" },
+      "s25": { "status": "pass", "evidence": "the worker's message" },
+      "s26": { "status": "pass", "evidence": "batch.json's train passed" },
+      "s27": { "status": "look" },
+      "s28": { "status": "pass", "evidence": "the merge call ok" },
+      "t1": { "status": "watching" }
+    }
+  }
+}
