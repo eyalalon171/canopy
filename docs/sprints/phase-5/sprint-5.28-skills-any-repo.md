@@ -73,8 +73,8 @@ issues: [164]
 
 ### Automated tests
 
-- [ ] The batch's train gate passes with this branch in it; the worker runs the typecheck, lint, a format check and
-  `vitest related` on every changed file.
+- [ ] The batch's train gate passes with this branch in it (the lead's); the worker runs the typecheck, lint, a format
+  check and `vitest related` on every changed file (done, the Close).
 - [x] `workflow-plugin.test.ts`: the guard on the skills' words (P4), run once with a planted line, failing.
 
 ### Manual verification
@@ -244,7 +244,10 @@ the workers, before the lead's `plan-2026-12-18`.
   (438 → 373 lines, its product rules unchanged). `workflow-plugin.test.ts` guards the skills' words by line. T5-135's
   two gaps are closed (P7), and T5-145's (P8). In a throwaway Python repo, *quill*, `/canopy:task` started and closed a task with
   `uv run pytest` and GitHub found from the repo (P6). 5.27's head is merged in, keeping both.
-- **Tests:** TESTS
+- **Tests:** the worker's close, through the batch's lock, on the 17 files changed since `origin/main` (5.27's
+  merged in): `pnpm typecheck` 0, `pnpm lint` 0, `pnpm exec prettier --check` 0, `pnpm exec vitest related --run`
+  76 passed in 3 files, `pnpm e2e e2e/workflow-plugin.spec.ts` 1 passed (4.9 s). The guard failed once with a
+  planted line (the Log). The train's gate is the lead's.
 - **Manual verification:** P6's task trial passed before the merge (the Log). The batch half of the brief's *Trial*
   criterion needs the built app and goes to the lead for the batch's manual-check row: *quill* listed in Canopy with
   *Workflow plugin* on, `/canopy:batch T1-2 T1-3` run to merge with one gate, its steps finding `uv run pytest` and
