@@ -133,7 +133,11 @@ test('the session API: each session reads the others through the server Canopy p
   await soon(terminal(page, 's1')).toContainText('api: you repo=api-repo branch=sprint-1.3-notify');
   await soon(terminal(page, 's1')).toContainText('api: other repo=api-repo branch=main');
 
-  // The repos it knows, and a repo's plan by name.
+  // T2-30: the sprint's turn ends while the user looks at the other session. The API says *finished*, as the window
+  // does, and *seen* once the user looks at it.
+  await type(page, 's1', 'later');
+  await session('s2').locator('.session-select').click();
+  // Meanwhile, inside the fake's 1.5 s before that turn ends (T4-68): the repos it knows, and a repo's plan by name.
   await type(page, 's2', 'api repos');
   await soon(terminal(page, 's2')).toContainText('api: repo api-repo plan=canopy');
   await type(page, 's2', 'api plan {"repo":"api-repo"}');
@@ -142,11 +146,6 @@ test('the session API: each session reads the others through the server Canopy p
   await soon(terminal(page, 's2')).toContainText(
     "api error: Canopy doesn't know a repo named nowhere",
   );
-
-  // T2-30: the sprint's turn ends while the user looks at the other session. The API says *finished*, as the window
-  // does, and *seen* once the user looks at it.
-  await type(page, 's1', 'later');
-  await session('s2').locator('.session-select').click();
   await soon(session('s1')).toHaveAttribute('data-light', 'finished');
   await type(page, 's2', 'api sessions');
   await soon(terminal(page, 's2')).toContainText(
