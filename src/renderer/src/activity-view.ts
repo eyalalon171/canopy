@@ -5,7 +5,7 @@
  */
 import type { ActivityRow, CallRow, TurnEnding, TurnRow, WindowRow } from '../../shared/activity';
 import type { MessageEntry } from '../../shared/api';
-import { messageSender } from '../../shared/message-sender';
+import { senderName } from '../../shared/message-sender';
 
 export type ActivityKind = ActivityRow['kind'];
 
@@ -76,14 +76,6 @@ export function activitySessions(rows: Iterable<ActivityRow>): { id: string; nam
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/** A name in the plain characters a message's wrapper carries (main's `fly/feed.ts`): *Session 2* as *Session-2*. */
-function plainName(name: string): string {
-  return name.replace(/[^A-Za-z0-9._-]+/g, '-').slice(0, 80);
-}
-
-/** The Canopy app's notices, as their wrapper names the sender (main's `messages/center.ts`, `APP_NAME`). */
-const APP_NAME = 'the Canopy app';
-
 /** A turn the user didn't start (T5-111): a short label for its head, a longer one for its title, and its prompt. */
 export interface TurnStarter {
   readonly label: string;
@@ -92,11 +84,11 @@ export interface TurnStarter {
 }
 
 /**
- * Who started a turn, from its `from` and `sender` (T5-110), when it wasn't the user: a message (with its sender as
- * Canopy names it: the name the message log gave the sender of a message delivered to this session under that handle,
- * as *Fly* reads it (T5-130), else the session's name the rows know, or *the Canopy app*), a background task's end,
- * or a subagent's report. A message's prompt drops the `Message from @<sender>: ` the log keeps, as the label names
- * it. Undefined for the user's turn, and for a row from before sprint 7.1, which has no `from`.
+ * Who started a turn, from its `from` and `sender` (T5-110), when it wasn't the user: a message (its sender named by
+ * the shared `senderName`, as *Fly* names it (T5-130, T7-53): from the message log, then the rows' names, `known`), a
+ * background task's end, or a subagent's report. A message's prompt drops the `Message from @<sender>: ` the log
+ * keeps, as the label names it. Undefined for the user's turn, and for a row from before sprint 7.1, which has no
+ * `from`.
  */
 export function turnStarter(
   row: TurnRow,
@@ -111,13 +103,11 @@ export function turnStarter(
       const sender =
         row.sender === undefined
           ? undefined
-          : row.sender === plainName(APP_NAME)
-            ? APP_NAME
-            : ((row.sessionId === undefined
-                ? undefined
-                : messageSender(messages, row.sessionId, row.sender)) ??
-              known.get(row.sender) ??
-              row.sender);
+          : senderName(row.sender, {
+              log: messages,
+              ...(row.sessionId === undefined ? {} : { receiverId: row.sessionId }),
+              known,
+            });
       const prefix = /^Message from @[^:]*: /.exec(row.prompt);
       return {
         label: sender === undefined ? 'a message' : `from ${sender}`,
@@ -135,22 +125,6 @@ export function turnStarter(
     case 'subagent':
       return { label: 'subagent', title: 'Started by a subagent’s report', prompt: row.prompt };
   }
-}
-
-/**
- * The sessions' names the rows know, by the plain name a message's wrapper gives each, for `turnStarter`: the newest
- * row's for each, in whatever order the rows come (a day is read newest first; T5-130).
- */
-export function senderNames(rows: Iterable<ActivityRow>): Map<string, string> {
-  const names = new Map<string, { name: string; at: number }>();
-  for (const row of rows) {
-    if (row.sessionName === undefined) continue;
-    const plain = plainName(row.sessionName);
-    const known = names.get(plain);
-    if (known === undefined || row.at >= known.at)
-      names.set(plain, { name: row.sessionName, at: row.at });
-  }
-  return new Map([...names].map(([plain, { name }]) => [plain, name]));
 }
 
 /** `14:32`, local time. */

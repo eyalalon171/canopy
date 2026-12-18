@@ -25,7 +25,7 @@ import {
 import type { RepoBatch } from '../../shared/batch';
 import type { FlyCard, FlyTurnStart } from '../../shared/fly';
 import type { RepoPlan } from '../../shared/plan';
-import { messageSender } from '../../shared/message-sender';
+import { senderName } from '../../shared/message-sender';
 import type { SpendMark as Spend } from '../../shared/project-settings';
 import { turnStarter } from './activity-view';
 import { FlyAnswer } from './FlyAnswer';
@@ -355,10 +355,14 @@ function PopoutBody({
   }));
   const light = lightOf(session);
   const asked = askedOf(starts, turns, light === 'working' || light === 'needs_you');
+  // T7-53: named as everywhere else, an open turn's sender (main named it already) and an ended row's (a handle) alike.
   const sender =
-    asked?.sender === undefined || session.id === undefined
-      ? asked?.sender
-      : (messageSender(messages.values(), session.id, asked.sender) ?? asked.sender);
+    asked?.sender === undefined
+      ? undefined
+      : senderName(asked.sender, {
+          log: messages.values(),
+          ...(session.id === undefined ? {} : { receiverId: session.id }),
+        });
   const dialog = card !== undefined && card.kind === 'needs-you' && card.dialog !== undefined;
   const running = useRunning(session.id); // T7-21
   // T7-36: the HUD's cues and its reveal, under the band.

@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest';
 
 import type { ActivityRow, CallRow, TurnRow, WindowRow } from '../../shared/activity';
 import type { MessageEntry } from '../../shared/api';
+import { knownSenders } from '../../shared/message-sender';
 import {
   activityItems,
   activitySessions,
   CANOPY_REPO,
   firstSentence,
   inline,
-  senderNames,
   spendText,
   tookText,
   turnStarter,
@@ -157,7 +157,7 @@ describe('who started a turn (T5-111)', () => {
   });
 
   it("names a message's sender as Canopy does, and drops the log's own words for it from the prompt", () => {
-    const known = senderNames([{ ...turn('a', 's2', 0, 1), sessionName: 'Session 2' }]);
+    const known = knownSenders([{ ...turn('a', 's2', 0, 1), sessionName: 'Session 2' }]);
     expect(
       turnStarter(
         started('message', 'Message from @Session-2: rebase on main', 'Session-2'),
@@ -208,16 +208,6 @@ describe('who started a turn (T5-111)', () => {
     expect(turnStarter(row, rows, [entry('m3', 'other', 'Session 2', 20)])?.label).toBe(
       'from Session-2',
     );
-  });
-
-  it('T5-130: knows the newest name the rows give a handle, whatever their order', () => {
-    const named = (id: string, at: number, sessionName: string) => ({
-      ...turn(id, id, at, at + 1),
-      sessionName,
-    });
-    const rows = [named('b', 20, 'loop:sender'), named('a', 10, 'loop sender')];
-    expect(senderNames(rows).get('loop-sender')).toBe('loop:sender');
-    expect(senderNames([...rows].reverse()).get('loop-sender')).toBe('loop:sender');
   });
 
   it("names a task's and a subagent's turn, and none for the user's or a row from before 7.1", () => {
