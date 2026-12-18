@@ -379,7 +379,8 @@ function PopoutBody({
           <ScrollKey up /> More above
         </p>
       )}
-      <div className="fly-popout-body" ref={bodyRef}>
+      {/* T4-63: the turns it loaded, which a test waits for before it resizes the window. */}
+      <div className="fly-popout-body" ref={bodyRef} data-turns={turns.length}>
         <header className="fly-session-head">
           <SessionTitle session={session} place={place} />
           <Progress session={session} plans={plans} />

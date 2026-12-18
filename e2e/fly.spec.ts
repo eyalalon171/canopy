@@ -1047,7 +1047,10 @@ test.describe('answers from Fly (sprint 7.2)', () => {
 
       // `r` types in the box; Enter sends; the session works within 2 s, the prompt sent once (P7).
       await box.fill('');
-      await page.locator('body').click({ position: { x: 1, y: 1 } });
+      // Out of the box, so `r` is Fly's key. T4-63: not a click at the window's corner, where the rail's Fly button
+      // sits while Fly shows, and its click closed Fly.
+      await box.blur();
+      await expect(box).not.toBeFocused();
       await page.keyboard.press('r');
       await expect(box).toBeFocused();
       await page.keyboard.type('prompt hello from Fly');
@@ -1131,7 +1134,7 @@ test.describe('the focus, the pop-out and the HUD (sprint 7.8)', () => {
       pick: repos[0] ?? '',
       claudeConfigDir: join(work, 'claude-config-focus'),
     });
-    const { session, terminal, type, flyButton, fly } = helpers(page);
+    const { session, terminal, type, flyButton, flyCount, fly } = helpers(page);
     try {
       await app.evaluate(({ BrowserWindow }) => {
         BrowserWindow.getAllWindows()[0]?.setSize(1280, 800);
@@ -1145,6 +1148,9 @@ test.describe('the focus, the pop-out and the HUD (sprint 7.8)', () => {
       const asking = keys[5] ?? '';
       await type(asking, 'flyask');
       await expect(session(asking)).toHaveAttribute('data-light', 'needs_you');
+      // T4-63: its card in Fly's queue before Fly opens, as the light can turn first (T7-35): opened on nothing
+      // waiting, Fly shows the overview, which `v` keeps, focused on the first tile.
+      await soon(flyCount).toHaveText('1');
 
       await flyButton.click();
       await page.keyboard.press('v');
@@ -1292,6 +1298,36 @@ test.describe('the focus, the pop-out and the HUD (sprint 7.8)', () => {
       await expect(above.locator('.fly-key')).toHaveText('⇧↑');
       // e2e has no DOM types: the element as its one field.
       const top = () => body.evaluate((el) => (el as unknown as { scrollTop: number }).scrollTop);
+      /** The window's height, which a `setSize` changes a moment after it returns, and its ResizeObservers' run. */
+      const resize = async (h: number) => {
+        await app.evaluate(({ BrowserWindow }, to) => {
+          BrowserWindow.getAllWindows()[0]?.setSize(1280, to);
+        }, h);
+        await expect
+          .poll(() =>
+            page.evaluate(() => (globalThis as unknown as { innerHeight: number }).innerHeight),
+          )
+          .toBeLessThan(h - 20);
+        // Two frames: a ResizeObserver runs in the frame after the layout that changed a size.
+        await page.evaluate(
+          () =>
+            new Promise((done) => {
+              const frame = (
+                globalThis as unknown as { requestAnimationFrame: (f: () => void) => void }
+              ).requestAnimationFrame;
+              frame(() => {
+                frame(() => {
+                  done(undefined);
+                });
+              });
+            }),
+        );
+      };
+      // T7-38: a window resize that pushes the waiting dialog below the fold scrolls it into view again.
+      const tall = await top();
+      await resize(600);
+      await expect.poll(top).toBeGreaterThan(tall);
+      await expect.poll(inside).toBe(true);
       const at = await top();
       expect(at).toBeGreaterThan(0);
       // Shift+↑ scrolls up; the line below comes, and the buttons leave; Shift+↓ scrolls back down (T7-36).
@@ -1301,6 +1337,19 @@ test.describe('the focus, the pop-out and the HUD (sprint 7.8)', () => {
       await expect(below).toContainText('More below');
       await expect(below.locator('.fly-key')).toHaveText('⇧↓');
       const up = await top();
+      // T7-38: scrolled away from the dialog, the user keeps their place through a resize.
+      await resize(520);
+      expect(await top()).toBe(up);
+      expect(await inside()).toBe(false);
+      // The rest at 1280 × 800 again, as it was written for.
+      await app.evaluate(({ BrowserWindow }) => {
+        BrowserWindow.getAllWindows()[0]?.setSize(1280, 800);
+      });
+      await expect
+        .poll(() =>
+          page.evaluate(() => (globalThis as unknown as { innerHeight: number }).innerHeight),
+        )
+        .toBeGreaterThan(700);
       await page.keyboard.press('Shift+ArrowDown');
       await expect.poll(top).toBeGreaterThan(up);
       for (let i = 0; i < 40 && (await below.isVisible()); i++)
@@ -2274,25 +2323,30 @@ test.describe('Shift+↑ and Shift+↓ scroll the grown tile and the HUD, and mo
       await type('s1', 'flytwo');
       await expect(session('s1')).toHaveAttribute('data-light', 'needs_you');
 
-      // The overview, on s1, in a window short enough that its grown tile (70% of its height) can't hold the card: its
-      // tile grows, and its dialog, below the fold, is scrolled into view.
-      await app.evaluate(({ BrowserWindow }) => {
-        BrowserWindow.getAllWindows()[0]?.setSize(1280, 600);
-      });
-      // The reveal runs as the dialog shows, so the window has its new height first.
-      await expect.poll(height).toBeLessThan(700);
+      // The overview, on s1: its tile grows, its dialog shows, and the reveal has run.
       await flyButton.click();
       // The inbox by its key, as only the user's keys change the view (T7-35), to select s1, which the overview focuses.
       await page.keyboard.press('i');
       await row('Session 1').click();
       await page.keyboard.press('v');
       const tile = fly.locator('.fly-overview .fly-tile.grown');
-      await expect(tile).toHaveAttribute('data-session-key', 's1');
+      await soon(tile).toHaveAttribute('data-session-key', 's1');
       const popout = tile.locator('.fly-popout-body');
       const answer = tile.getByRole('button', { name: 'Answer' });
-      await expect(answer).toBeVisible();
-      await expect.poll(() => scrollTop(popout)).toBeGreaterThan(0);
-      expect(await within(answer, popout)).toBe(true);
+      await soon(answer).toBeVisible();
+      // Its three finished turns loaded, so no later reveal on their arrival runs after the resize below.
+      await soon(popout).toHaveAttribute('data-turns', '3');
+      // T7-38, T4-63: then the window shrinks, so the grown tile (70% of its height) can't hold the card, and its
+      // dialog goes below the fold: it is scrolled into view again. The resize after the reveal and the turns' load,
+      // always: T4-63's test resized first, and its reveal passed only when no layout change came after it.
+      const tall = await scrollTop(popout);
+      await app.evaluate(({ BrowserWindow }) => {
+        BrowserWindow.getAllWindows()[0]?.setSize(1280, 600);
+      });
+      await expect.poll(height).toBeLessThan(700);
+      // The state that lasts: scrolled further than at the taller height, its answer in view.
+      await expect.poll(() => scrollTop(popout)).toBeGreaterThan(tall);
+      await expect.poll(() => within(answer, popout)).toBe(true);
       const tileAbove = tile.locator('.fly-popout-more.above');
       const tileBelow = tile.locator('.fly-popout-more.below');
       await expect(tileAbove).toBeVisible();
