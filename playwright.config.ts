@@ -4,7 +4,8 @@ import { defineConfig } from '@playwright/test';
 export default defineConfig({
   testDir: 'e2e',
   timeout: 60_000,
-  expect: { timeout: 5_000 },
+  // T4-68: `toPass` looks every 50 ms, where its own intervals are 100, 250 and 500 ms, then a look every second.
+  expect: { timeout: 5_000, toPass: { intervals: [50] } },
   // Measured on an Apple silicon Mac (14 cores), the whole suite (sprint 4.4, P11): 5.5 min at 1 worker, 2.8 at 2, 1.9
   // at 3, 1.5 at 4. Each spec file runs in one worker, with its own temporary folder, data folders and sockets. GitHub's
   // runners (3 or 4 cores), where the release's tag run drives the builds, get 2: a loaded runner is where T4-29's and
