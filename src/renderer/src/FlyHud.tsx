@@ -179,6 +179,10 @@ export function useScrollCue(
  * than the whole dialog, which can be taller than the scroller (T7-30: a question card's answer row stays at the
  * scroller's foot, `styles.css`). Again as `moved` changes, as the turns that load after it push it down. `waiting` is
  * the waiting card's id while it shows; a waiting session starts no turn, so this never moves what the user scrolled to.
+ *
+ * T7-38, T4-63: and again as the scroller or what it holds changes size (a window resize, the cue lines that come once
+ * it scrolls, a reply or a band that loads late), while the answer was in view before the change: a user who scrolled
+ * it out of view keeps their place, until the next reveal.
  */
 export function useRevealDialog(
   bodyRef: RefObject<HTMLElement | null>,
@@ -186,13 +190,59 @@ export function useRevealDialog(
   waiting: string | undefined,
   moved: string,
 ): void {
+  /** The answer was in view after the last reveal or scroll. */
+  const inView = useRef(false);
   useLayoutEffect(() => {
     const body = bodyRef.current;
-    const dialog = dialogRef.current;
-    const answer = dialog?.querySelector('.fly-answer') ?? dialog;
+    const answer = answerOf(dialogRef.current);
     if (waiting === undefined || body === null || answer === null) return;
     body.scrollTop += revealBy(body.getBoundingClientRect(), answer.getBoundingClientRect());
+    inView.current = true;
   }, [bodyRef, dialogRef, waiting, moved]);
+  useEffect(() => {
+    const body = bodyRef.current;
+    if (waiting === undefined || body === null) return;
+    /** How far the answer lies below the fold; 0 when it's in view or there is none. */
+    const below = (): number => {
+      const answer = answerOf(dialogRef.current);
+      return answer === null
+        ? 0
+        : revealBy(body.getBoundingClientRect(), answer.getBoundingClientRect());
+    };
+    // A ResizeObserver runs after layout and before the scroll events that layout queued, so `inView` is still what
+    // the user last saw when a change pushes the answer down.
+    const resized = () => {
+      if (!inView.current) return;
+      const by = below();
+      if (by >= 1) body.scrollTop += by;
+    };
+    const scrolled = () => {
+      inView.current = below() < 1;
+    };
+    const observer = new ResizeObserver(resized);
+    const watch = () => {
+      observer.observe(body);
+      for (const child of body.children) observer.observe(child);
+    };
+    // A child that comes later is watched too, and one that comes above the answer pushes it down at once.
+    const changed = new MutationObserver(() => {
+      watch();
+      resized();
+    });
+    watch();
+    changed.observe(body, { childList: true });
+    body.addEventListener('scroll', scrolled, { passive: true });
+    return () => {
+      body.removeEventListener('scroll', scrolled);
+      changed.disconnect();
+      observer.disconnect();
+    };
+  }, [bodyRef, dialogRef, waiting]);
+}
+
+/** A dialog's answer, its buttons, which the reveal shows rather than the whole dialog (T7-34). */
+function answerOf(dialog: HTMLElement | null): Element | null {
+  return dialog?.querySelector('.fly-answer') ?? dialog;
 }
 
 /** Who started a turn, in a word for its head: a message's sender as the sidebar names it (T7-27). */
