@@ -28,14 +28,39 @@ function loggedSender(
   receiverId: string,
   handle: string,
 ): string | undefined {
+  return newestDelivered(log, receiverId, (name) => wrapperName(name) === handle)?.from.name;
+}
+
+/** The newest message of the log delivered to `receiverId` whose sender's name `matches`. */
+function newestDelivered(
+  log: Iterable<MessageEntry>,
+  receiverId: string,
+  matches: (name: string) => boolean,
+): MessageEntry | undefined {
   let found: MessageEntry | undefined;
   for (const entry of log) {
     if (entry.status !== 'delivered' || entry.to.sessionId !== receiverId) continue;
-    if (wrapperName(entry.from.name) !== handle) continue;
+    if (!matches(entry.from.name)) continue;
     if (found === undefined || (entry.settledAt ?? entry.at) >= (found.settledAt ?? found.at))
       found = entry;
   }
-  return found?.from.name;
+  return found;
+}
+
+/**
+ * The message that started a turn still open in `receiverId` (T7-57: the HUD's head shows its text, which an open
+ * turn doesn't carry): the newest delivered to it from `sender`, as `senderName` named it or as its wrapper's handle.
+ */
+export function deliveredMessage(
+  log: Iterable<MessageEntry>,
+  receiverId: string,
+  sender: string,
+): MessageEntry | undefined {
+  return newestDelivered(
+    log,
+    receiverId,
+    (name) => name === sender || wrapperName(name) === sender,
+  );
 }
 
 /** Where a sender's name is read from, each optional, in the order `senderName` tries them. */
