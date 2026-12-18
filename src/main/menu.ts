@@ -8,10 +8,14 @@
  *
  * On Linux, Ctrl+W, Ctrl+T and Ctrl+J belong to the shell in a terminal (delete a word, swap two letters, a new
  * line), so Canopy takes Ctrl+Shift+W, Ctrl+Shift+T and Ctrl+Shift+J, and Alt+1…3 for tabs, as Linux terminals do.
+ *
+ * T7-59: *Window* → *Fly* (⌘⇧F, Ctrl+Shift+F on Linux) opens Fly, and goes back to the session from it. Main catches
+ * the key itself (`shared/fly-key.ts`), so the accelerator here is what the menu shows, and the item is the mouse's way.
  */
 import type { MenuItemConstructorOptions } from 'electron';
 
 import type { MenuCommand } from '../shared/api';
+import { flyAccelerator } from '../shared/fly-key'; // T7-59
 
 /** The top tabs' names, in strip order (sprint 2.2 adds *Changes*, 2.3 *Files*); the shells moved to a panel (2.10). */
 const TAB_NAMES = ['Claude', 'Changes', 'Files'];
@@ -44,12 +48,14 @@ export function menuTemplate(
       ...tabs,
     ],
   };
+  // T7-59: Fly first in *Window*, on both platforms, as it shows over every session.
+  const fly = [item('Fly', flyAccelerator(mac), { kind: 'fly' }), { type: 'separator' as const }];
   // No File menu and no window "close" item: both would put ⌘W (Ctrl+W) back on closing the window.
   const window: MenuItemConstructorOptions = {
     label: 'Window',
     submenu: mac
-      ? [{ role: 'minimize' }, { role: 'zoom' }, { type: 'separator' }, { role: 'front' }]
-      : [{ role: 'minimize' }],
+      ? [...fly, { role: 'minimize' }, { role: 'zoom' }, { type: 'separator' }, { role: 'front' }]
+      : [...fly, { role: 'minimize' }],
   };
   // *Settings…* (sprint 2.4): in the app menu on macOS, as Mac apps put it; at the end of Edit elsewhere.
   const settings = item('Settings…', mac ? 'Cmd+,' : 'Ctrl+,', { kind: 'settings' });

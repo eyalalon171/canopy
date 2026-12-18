@@ -90,4 +90,24 @@ describe('menuTemplate', () => {
       expect.arrayContaining([expect.objectContaining({ label: 'Settings…' })]),
     );
   });
+
+  it('opens Fly from Window, with ⌘⇧F on macOS and Ctrl+Shift+F on Linux (T7-59)', () => {
+    const mac = items('darwin');
+    expect(mac.click('Fly')).toEqual({ kind: 'fly' });
+    expect(mac.byLabel('Fly').accelerator).toBe('Cmd+Shift+F');
+    expect(mac.byLabel('Window').submenu).toEqual(
+      expect.arrayContaining([expect.objectContaining({ label: 'Fly' }), { role: 'minimize' }]),
+    );
+    const linux = items('linux');
+    expect(linux.click('Fly')).toEqual({ kind: 'fly' });
+    expect(linux.byLabel('Fly').accelerator).toBe('Ctrl+Shift+F');
+    expect(linux.byLabel('Window').submenu).toEqual(
+      expect.arrayContaining([expect.objectContaining({ label: 'Fly' })]),
+    );
+    // No other item has the key on either platform.
+    for (const { all } of [mac, linux])
+      expect(
+        all.filter((i) => /Shift\+F$/.test(String(i.accelerator))).map((i) => i.label),
+      ).toEqual(['Fly']);
+  });
 });

@@ -447,7 +447,9 @@ export type MenuCommand =
   /** Shows or hides the shells' panel (sprint 2.10, P2). */
   | { readonly kind: 'togglePanel' }
   | { readonly kind: 'tabAt'; readonly index: number }
-  | { readonly kind: 'tabStep'; readonly delta: 1 | -1 };
+  | { readonly kind: 'tabStep'; readonly delta: 1 | -1 }
+  /** T7-59: *Window* → *Fly*, or its key caught in main: opens Fly, or goes back from it to the session. */
+  | { readonly kind: 'fly' };
 
 /**
  * Where a changed file is listed in the *Changes* tab (sprint 2.2), as VS Code's Source Control groups them:

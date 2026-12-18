@@ -92,6 +92,7 @@ import { WaitingDock } from './WaitingDock';
 import type { WaitingAnswers } from './WaitingPanel';
 import { FlyView, useDoneChip, useFly } from './FlyView'; // sprint 7.1, in place of 5.25's and T7-3's pointers
 import { flyQueue } from './fly-view'; // sprint 7.1
+import { FLY_KEY } from './fly-key-label'; // T7-59
 import { MessagesLog } from './MessagesLog';
 import { heldCount, queuedFor, repoLog, sessionLog } from './messages-view';
 import { useMessages } from './useMessages';
@@ -699,6 +700,12 @@ export function App() {
     if (command.kind === 'settings') {
       if (settingsOpen) setSettingsOpen(false);
       else openSettings();
+      return;
+    }
+    // T7-59: *Window* → *Fly*, or its key: opens Fly as its button does, or goes back to the session as Esc does.
+    if (command.kind === 'fly') {
+      if (flyOpen) setFlyOpen(false);
+      else openFly(true);
       return;
     }
     const entry = model.sessions.find((s) => s.key === model.selected);
@@ -1370,7 +1377,7 @@ export function App() {
         className={flyOpen ? 'settings-button fly-button on' : 'settings-button fly-button'}
         aria-pressed={flyOpen}
         aria-label={`Fly: ${String(flyCount)} waiting${doneChip > 0 ? `, ${String(doneChip)} done in semi-auto` : ''}`}
-        title="Everything waiting on you, every session's progress, and what just happened"
+        title={`Everything waiting on you, every session's progress, and what just happened (${FLY_KEY})`} // T7-59
         onClick={() => {
           openFly(!flyOpen);
         }}
