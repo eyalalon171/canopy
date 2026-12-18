@@ -2,12 +2,12 @@
 sprint: "5.27"
 phase: 5
 title: Record — one way to write what happened, bug classes with guards, and the plan kept small
-status: planned
+status: in-progress
 planned: 2026-12-18
-opened:
+opened: 2026-12-18
 closed:
 branch: sprint-5.27-record
-base:
+base: main
 depends_on: []
 touches:
   - plugin/reference/conventions.md
@@ -110,21 +110,44 @@ issues: [224]
 
 ## Parallel work
 
-- **5.28 skills-any-repo** depends on this sprint and edits the same skills and `conventions.md`: it is a chain in
-  the batch, 5.28 merging this branch's pushed head before its *ready*.
-- **The roadmap is the lead's** in a batch: this sprint writes no `## Problems` row and moves no Changelog entry
-  itself (P8); the lead seeds the section and runs the migration (brief, decision 11) on its plan branch.
-- `CLAUDE.md`: this sprint adds to *Where things go*; 5.28 shortens the file's workflow rules after it.
+In Session 1's batch of 2026-12-18 (semi-auto), approved by the user at the batch's start; this sprint is 10th in the
+train, its lead's `plan-2026-12-18` last. The boundary, as the start prompt gave it:
+
+- **Scope:** the Plan above, P1 to P8, and `touches`; the `CLAUDE.md` addition P8 plans (*Where things go*) is in it.
+- **The roadmap is the lead's:** this branch writes no `## Problems` row and moves no Changelog entry. The end message
+  gives the lead P8's seed (the eight classes as `## Problems` rows, each with slug, cause and open rows), which the
+  lead puts on its plan branch with T5-144's migration, and this sprint's row text, one Changelog line, the manual
+  check and the follow-ups as rows with no ids, each with what was seen and where.
+- **A chain with 5.28 skills-any-repo**, which edits `conventions.md`, the `task`, `sprint-close`, `batch` and
+  `plan-batch` skills and `CLAUDE.md` after this one, and merges this branch's pushed head before its *ready*. This
+  branch tells 5.28's session with `message` each time its head is pushed, and at its *ready*. 5.28 declares its own
+  `merge_after`; this branch merges after nothing.
+- **Other branches in the batch** (T4-63, T4-64, T7-52, T7-53, T7-51, T5-142, T5-140, T5-143, T4-68) touch none of
+  this sprint's files as of the opening; T5-140's `worktree` skill is outside `touches`.
+- **The manual check before the merge** runs in a session started with `claude --plugin-dir <this worktree>/plugin`
+  in a throwaway repo under the e1 harness's `canopy-e1/`, its name starting with a letter no other walk repo uses;
+  the worker check that needs the batch's walk waits for it (T4-69).
+- **E2e:** `e2e/workflow-plugin.spec.ts`.
+- **Close:** every heavy run (typecheck, lint, vitest, e2e, build, an app launch) goes through
+  `lockf -k /tmp/canopy-batch-8.lock <command>`, one at a time; `pnpm typecheck`, `pnpm lint`,
+  `pnpm exec prettier --check` and `pnpm exec vitest related --run` on every changed file (Markdown, fixtures and JSON
+  included), then the e2e spec above; never `pnpm check`, `ci:report` or `ci:local`. Then commit, push, the draft PR
+  and `gate` with `kind: check` on the pushed head. A test that fails in these runs is this branch's until it fails
+  without the change.
 
 ## Open questions
 
-- `/canopy:record`'s arguments: a free sentence with ids, or `<id> <event>`; settled at the opening by the
-  `argument-hint` that reads best in the session API's list of skills.
+- ~~`/canopy:record`'s arguments~~ — settled at the opening (2026-12-18): a free sentence with its ids, as the brief's
+  accepted default says (`/canopy:record` takes a sentence and ids, and asks only when the row or plan can't be
+  found). Its `argument-hint` is `"<what happened, in a sentence, with its ids (T1-2, 2.4, ops-T1-3)>"`, which reads
+  like the other skills' hints in the session API's list.
 
 ## Log
 
 - 2026-12-18 — planned; seed: the [follow-ups brief](../../research/briefs/followups-design-brief.md), decisions 1
   to 10.
+- 2026-12-18 — opened (planned 2026-12-18), in Session 1's batch, 10th, a chain with 5.28; the argument
+  question settled: a sentence with its ids.
 
 ## Close
 
