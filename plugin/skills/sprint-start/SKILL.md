@@ -30,7 +30,9 @@ same, with these differences:
 - **Step 11 is the lead's**: no roadmap row and no Changelog on this branch. The sprint file is its own.
 - **Step 12 commits and pushes with no ask**: the opened sprint file, as `sprint <id> open:`, pushed with `-u`. The
   *Confirm* at the batch's start covers a worker's commits, the pushes of its own branch and its draft PR; merging,
-  deleting a branch and removing a worktree still wait for the user.
+  deleting a branch and removing a worktree still wait for the user. **The draft PR opens at the close**, with the
+  work (`/canopy:sprint-close`, its step 14 in a batch), not here: a PR with only the sprint file reads as work
+  to review.
 - The worktree and its branch are Canopy's (worktree mode), and its boundary is in the start prompt: copy it into
   *Parallel work*.
 
@@ -96,8 +98,15 @@ same, with these differences:
 
    **Spike before deciding** (optional) — when a question is easier to *react to* than to describe (a layout, a
    tool's real behaviour, a library's ergonomics), offer a throwaway prototype first: outside the repo or untracked,
-   never merged. **When a choice rests on how an external tool behaves, trial it now**, before asking the user to
-   choose.
+   never merged. **A look question offers three or four variants from the start**: two invite a second round. A UI
+   spike is a static page with a switcher for each choice, and when the session can publish a private page (an
+   artifact), it goes to the user that way, with its screenshots looked at first.
+
+   **When a choice rests on how an external tool behaves, read its reference, then trial it now**, before asking
+   the user to choose. A trial is the smallest version first, uses the exact form being shipped (the same flag, the
+   skill and not a command standing in for it), reads any saved runs that may already answer it, and never writes
+   what every session reads: check first whether it saves to the user's settings or the tool's global config, and pin
+   the one session instead (a flag, an environment variable).
 
 7. **Drift and environment checks.**
    - **Roadmap drift:** if the scope diverges from the phase's focus, either the roadmap changes in this sprint's

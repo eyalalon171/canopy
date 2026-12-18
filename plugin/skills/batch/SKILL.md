@@ -33,7 +33,10 @@ hand.
   the lock, "in <lead's name>'s batch"), never with a bare `start_session`, and **no first command says whether its
   session is in a batch**: Canopy decides that, and a prompt that guesses sends the worker the wrong rules.
 - **It checks git and `gh` before acting on a notice**: they win over any notice. When Canopy itself looks wrong, it
-  says what it saw, with the evidence, to the user.
+  says what it saw, with the evidence, to the user. **First it reads the transcripts of the sessions involved**
+  (Claude Code keeps each in `~/.claude/projects/<its folder>/<session id>.jsonl`): what each was sent, what it
+  answered and ran, and any question still waiting for the user, which neither git nor Canopy's log holds. A worker
+  that looks stuck may already have asked the user.
 
 ## Steps
 
@@ -47,14 +50,18 @@ hand.
      nothing and opens no PR; it sends its result to the lead with `message`, and its start prompt says so. Canopy
      still cuts a branch for its worktree, which is never ready with nothing pushed, so the lead drops it from the
      train (`train`, `action: drop`) once the result is in.
-   - **Each one's boundary**: what it runs beside, what it stays out of, which shared files it owns (tests and their
-     helpers, files every branch adds to), and the e2e specs, if any, its close runs: the ones that cover its change,
-     or the whole suite only for a change on a path every session takes, and then one worker at a time, since the
-     train's gate runs it all once. A worker runs the whole suite only when its boundary says so. Read each sprint's
-     `touches` and *Parallel work*, each task's row and the code it names.
+   - **Each one's boundary**: what it runs beside, what it stays out of, which shared files it owns (tests, their
+     helpers and fakes, files every branch adds to: conventions' table of rules), and the end-to-end tests, if any,
+     its close runs: the ones that cover its change, or the whole suite only for a change on a path every session
+     takes, and then one worker at a time, since the train's gate runs it all once. A worker runs the whole suite
+     only when its boundary says so, and another platform's check when its change may behave differently there
+     (conventions, *A worker's close in a batch*). Read each sprint's `touches` and *Parallel work*, each task's row,
+     and **the code**: a boundary names the files the lead found there (`git grep` for the names the row gives), not
+     the ones a row names, which may be wrong.
    - **Load:** a prompt never asks a worker to load the machine. When the workers share one machine, every heavy run
-     (the check, tests, builds, an app launch) goes one at a time, through a lock each prompt names (`lockf -k
-     <lock file> <command>` or the repo's own), and a timing failure is reproduced with a forced order, never by load.
+     (the check, tests, builds, an app launch), **the lead's own included**, goes one at a time, through a lock each
+     prompt names (`lockf -k <lock file> <command>` or the repo's own; a loop takes it for one run at a time), and a
+     timing failure is reproduced with a forced order or a stubbed clock, never by load.
      **A browser the sessions drive (Claude in Chrome, say) is shared by site, not as one resource**: several
      sessions can drive it at once, and only two acting on the same site conflict. An item that drives it names in its
      boundary the sites it acts on; two items on one site take turns (both boundaries say which goes first, and the
@@ -62,7 +69,9 @@ hand.
      same system's API, outside the browser, is no overlap.
    - **Order**: where two plainly share a file, the later one merges after the earlier (its boundary says so, and its
      session declares it with `merge_after`); where one needs another's code, it is cut from that branch and rides
-     right after it. **Branches that each add to the end of one shared file** (a block appended to the end of one
+     right after it. **In a file every branch adds to, each adds beside its kin** (a rule beside the rules of the
+     component it changes, a test beside its neighbours), never at the file's end, where every branch meets. **Branches
+     that each add to the end of one shared file** (a block appended to the end of one
      test file, say) **are named a chain here, at the start**, in their merge order: each boundary names the branch
      before it and the one after, each later one declares `merge_after` the one before, and each merges in the pushed
      head of the one before it, keeping both, before its own *ready*; the one before tells it with `message` when
@@ -171,9 +180,13 @@ hand.
    close** when they're known, so the next batch starts with every row on the default branch and needs no plan PR.
 
 5. **The train.**
-   - **Built:** Canopy tells the lead its commit and its branches in order. Run the repo's gate on the train (the
-     repo's rules name it), report `running`, then `passed` or `failed`, with `gate` on the train's commit; a run
-     that stops with no result is reported `withdrawn`, on the same commit, so the train doesn't stay *gating*.
+   - **Built:** Canopy tells the lead its commit and its branches in order. Run the repo's gate on the train, report
+     `running`, then `passed` or `failed`, with `gate` on the train's commit; a run that stops with no result is
+     reported `withdrawn`, on the same commit, so the train doesn't stay *gating*. **The gate is the one the repo's
+     rules name; when none does** (conventions' table of rules), it is the repo's whole check, end-to-end tests
+     included, run on the train's commit in a clean checkout of it (`git worktree add --detach <folder> <commit>`, its
+     dependencies installed, removed after with `git worktree remove`), and its CI where a run on demand reaches that commit. Propose it once, at the batch's
+     start, and offer to record it in the repo's rules.
    - **A train that changes only documentation** may take the repo's lighter gate for documentation (its plan check
      and the docs' own tests, such as links and the plan format), when the repo's rules name one. **It counts as
      documentation only when no file a test reads changed, data files included**: grep the tests for each changed
@@ -203,6 +216,11 @@ hand.
    straight after each, so Canopy sees it. Never merge without that yes. After the last, Canopy compares the
    default branch's tree with the train's: *merged as tested*, or the paths that differ, to look into before anything
    else.
+   - **A branch that merged another train branch in** (a chain's, or a conflict's fix) **is checked for the host's
+     *mergeable* once the branches before it merged** (`gh pr view <n> --json mergeable`): it can have two merge bases
+     with the default branch by then, which git's own merge resolves and the host's may refuse. If it's refused, its
+     worker merges `origin/<default>` in, and the merge goes on only when that commit's tree is the train's for that
+     branch (`git log --first-parent` of the train), with no new gate.
 
 7. **Clean up.** One `remove_worktrees` ask, with each merged branch deleted (the user's third *Confirm*; in a
    semi-auto or full-auto batch it runs with none), which ends the workers' sessions.

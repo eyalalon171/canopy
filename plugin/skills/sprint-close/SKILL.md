@@ -18,9 +18,10 @@ whether to overwrite or stop.
 `batched`) closes the same, with these differences, as `/canopy:task` → *In a lead's batch* says for a task:
 
 - **Step 2 is skipped**: the default branch comes in only when Canopy tells the session to (a conflict in the train).
-- **Step 4 runs the repo's check and the end-to-end tests its boundary names** (copied into *Parallel work*), and no
-  gate: the train's gate runs once, for the whole batch. The whole suite only when the boundary says so (a change on
-  a path every session takes, one worker at a time); otherwise never.
+- **Step 4 runs the repo's check narrowed to its changed files and the end-to-end tests its boundary names** (copied
+  into *Parallel work*), as conventions' *A worker's close in a batch* says, and no gate: the train's gate runs once,
+  for the whole batch. The whole suite only when the boundary says so (a change on a path every session takes, one
+  worker at a time); otherwise never.
 - **In a chain** (its boundary names the branch before it, each adding to the end of one shared file), it merges in
   that branch's pushed head, keeping both sides, before its own *ready*, once that branch's session says it's pushed;
   and it tells the branch after it the same way.
@@ -46,6 +47,10 @@ whether to overwrite or stop.
 2. **Bring the default branch in if it moved.** `git fetch`; if `git log --oneline HEAD..origin/<default>` is
    non-empty, ask: **merge it in (Recommended — no history rewrite)** or **rebase onto it** (only if the branch isn't
    shared; a pushed branch then needs a force-push, which the user approves). Do it before the steps below.
+   **Trial the merge first** (`git merge-tree --write-tree HEAD origin/<default>`, which writes nothing; uncommitted
+   work as a throwaway commit object from a temporary index), so the ask names every conflicting file and how each
+   resolves. **Fetch again right before the merge itself**: when `origin/<default>` moved since the trial, trial it
+   again, and go ahead only with the conflicts that were named.
    Conflicts are expected in the roadmap (Changelog, shared tables) and the repo's instruction files: keep both sides
    and show each resolution. A conflict in a lockfile is resolved by running the install again. A conflict in code
    means two pieces of work crossed a boundary — stop and surface it.
@@ -79,9 +84,20 @@ whether to overwrite or stop.
 
 5. **Manual verification:** prepare, walk, then verify each item. First set up what it needs (a throwaway folder or
    repo, its data, the build to run). Then give the user numbered steps, each saying what to do and what should
-   happen. Once they've run them, check each step against what it left behind (files, git state, logs) and report
-   pass or fail per step, before asking for their notes. Don't close on a "no" or "skipped" unless they explicitly
-   defer it.
+   happen. Once they've run them, check each step against what it left behind (files, git state, logs, the sessions'
+   transcripts) and report pass or fail per step, before asking for their notes. Don't close on a "no" or "skipped"
+   unless they explicitly defer it.
+   - **The steps name every setting the check needs**, at the step that needs it (where, and to what), and the
+     prompts the user will meet on the way.
+   - **A step that has a session or tool run something is trialled before the steps go out**, and one that needs a
+     state already waiting says so and how to get it back.
+   - **No step needs close timing from the user**: one that must act within seconds of another is run by Claude and
+     marked so. **A step that changes what later steps rely on comes last in its part.**
+   - **A step's result is read only from what it left behind after it ran**, never from a mark made before it.
+   - **When the session can publish a private page** (an artifact), the steps go on one, each with *Pass*, *Fail*,
+     *Skip*, a note and room for screenshots, kept in the page's own storage, and Claude reads the results there. A
+     page shared with another account gives it edit rights, or its marks aren't saved. The page stays out of the
+     repo.
 
 6. **Log check.** Every problem raised in the Log is resolved or explicitly deferred. Flag silent drops.
 
@@ -95,7 +111,11 @@ whether to overwrite or stop.
      drift.
    - **Skills and agent instructions:** when the sprint changed a skill or other text an agent follows, a fresh
      session started with the branch's copy reads them and answers one check per change, quoting the line that says
-     it, and flags anything one skill says against another. Fix each finding, or defer it as a row.
+     it, and flags anything one skill says against another. Fix each finding, or defer it as a row. In Claude Code
+     that is `claude -p` from the branch's folder, with the branch's plugin or skills folder passed in, a small
+     model, read-only tools (`--allowedTools Read,Grep,Glob`), no input (`< /dev/null`), and none of Canopy's own
+     environment variables (the session's socket and secret are not the child's); list the keys of Claude Code's
+     global config (`~/.claude.json`) before and after, to show it wrote nothing there.
    - **Content scan:** scan everything this sprint adds — `git diff <default>...HEAD` plus uncommitted changes — for
      secrets and personal data (the full list is in the `commit-message` skill → *Rules*), and for code copied from
      projects whose licence forbids it. A per-commit scan misses what was committed without it; this one doesn't.

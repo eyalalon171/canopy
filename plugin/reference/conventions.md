@@ -11,7 +11,7 @@ from a skill, the repo wins.** The skills describe a workflow; the repo decides 
 written, and what may be pushed.
 
 **A repo may keep its workflow rules in a file of their own**, linked from those instructions (a *Workflow* heading
-in `CLAUDE.md` that points to `docs/workflow.md`, say). When it does, each skill also reads that file's part for every
+in `CLAUDE.md` that points to `docs/workflow.md`, for example). When it does, each skill also reads that file's part for every
 skill and its own section (headed with the skill's name, `## sprint-close`), and the file wins as the repo's rules
 do. A repo with no such file reads as above.
 
@@ -25,6 +25,8 @@ write it there without a yes.
 | **Default branch** | `git symbolic-ref --short refs/remotes/origin/HEAD`, else `main` or `master` | the one that exists |
 | **The check** run before calling work done | `CLAUDE.md`, `CONTRIBUTING.md`, `package.json` scripts, a `Makefile`, the CI config | ask |
 | **What CI runs, and when** | `.github/workflows/` or the repo's CI config | run the check before a PR is marked ready |
+| **The gate** a PR (or a batch's train) passes before its merge | `CLAUDE.md`, `CONTRIBUTING.md`, the CI config | the check on the PR's pushed head (or the train's commit), and the CI runs a push or a run on demand starts there |
+| **Files every branch adds to** (a registry, an API list, a stylesheet, shared test helpers) | the repo's rules | the files most merged branches touched (`git log --name-only` of the last merges), named in each boundary with an owner |
 | **Commit messages** | `CONTRIBUTING.md`, `CLAUDE.md`, then the style of `git log --oneline -20` | the plan prefixes below, and the repo's style for the rest |
 | **Who commits, pushes and merges** | `CLAUDE.md` | commit only when the user asks; push, open PRs and merge only when asked; never merge on your own |
 | **Merge style** for sprint and task PRs | `CLAUDE.md`, `CONTRIBUTING.md` | a merge commit, which keeps a sprint's logical commits |
@@ -102,7 +104,9 @@ Canopy shows the plan in its *Plans* view, so a skill keeps every row readable. 
   The link is relative to the roadmap's folder.
 - **Changelog** entries are `### <YYYY-MM-DD> — <title>` with a list under each, newest first.
 - **A sprint file** has front matter with `branch:`, a `## Plan` whose checkboxes (`- [ ]`, `- [x]`) count as its
-  progress, and a `## Log` whose last top-level item is its latest news.
+  progress, and a `## Log` whose last top-level item is its latest news. **Its `touches:` names files, not
+  folders**: Canopy tells a session each file it edits that another open sprint's `touches` lists, and a folder
+  there warns on files that sprint never changes.
 - **Branches:** a sprint's is `sprint-<id>-<slug>`, a task's `task-<id in lower case>-<slug>` (`task-t2-16-wrap-files`);
   a keyed plan's carry its key (above).
 
@@ -123,12 +127,31 @@ available, and say so.
 **Each sprint or task edits only its own roadmap rows**, so merges conflict only in the Changelog and shared tables,
 where both sides are kept.
 
+**A change to what a shared type's fields mean greps every open branch for code that builds one**, and names what it
+finds in its boundary: a trial merge sees no conflict when the type itself is unchanged.
+
 **In a lead's batch** (`/canopy:batch`), **only the lead edits the roadmap**, on its own branch, which merges last:
 each item's 🟡 and 🟢 rows, the batch's one Changelog entry, the follow-up rows and the batch's manual-check row.
 Workers edit only their own sprint files and send the lead their rows and Changelog lines. **The user's *Confirm* at
 the batch's start covers each worker's commits, the pushes of its own branch and its draft PR**, which it makes with
 no ask; merging, deleting a branch and removing a worktree still wait for the user. Two branches changing
 neighbouring rows of a table conflict, and keeping both sides duplicates the rows.
+
+**A worker's close in a batch** (`/canopy:task close`, `/canopy:sprint-close`) checks its own change, and the train's
+gate checks the whole once:
+
+- **It runs the repo's check narrowed to the files it changed**, where the repo's tools can (its type checker, linter
+  and formatter on those files, and the tests related to them), on **every file it changed**, data, style and fixture
+  files included, never a list cut to one language's files: a test that reads a changed stylesheet runs only that
+  way. A change to the test runner's own config runs the whole unit suite. When the tools can't narrow, or the
+  repo's check takes a minute or two, it runs the whole check. The end-to-end tests are the ones its boundary names.
+- **A change that may behave differently on another platform the gate covers** (a shell script, a socket, a CLI's
+  output read) runs that platform's check before *ready*, when the repo has a way to run it locally; its boundary
+  says so.
+- **A test that fails in its runs is the branch's until it fails without the change**: passing alone is no evidence
+  of a flake. It runs the same run with its change taken out before calling it one.
+- **A documentation-only commit after its passed check** (its sprint file's close, a decision record's status) runs
+  only the format check on the changed files before reporting `gate` again.
 
 ## Rules every skill keeps
 
@@ -138,6 +161,10 @@ neighbouring rows of a table conflict, and keeping both sides duplicates the row
 - **Propose, then act** for anything of several steps: state the plan and wait for a go-ahead.
 - **Dates are absolute** (`YYYY-MM-DD`).
 - **Before calling anything done, check the evidence** (a commit, a merged PR, a passing check) and say what was
-  checked.
+  checked. **A test of a fix is run once with the fix taken out, and must fail**: one that passes either way tests
+  something else.
+- **Read a check's exit code, not its trimmed output**: `<check> | tail` exits with `tail`'s 0. End with `; echo $?`,
+  or write the output to a file and read its end. **A check and what follows it are chained with `&&`**, never `;`,
+  so a failed check never pushes.
 - **Scan what you add** for secrets and personal data before it is committed (the list is in the `commit-message`
   skill), the more so when the repo is public.
