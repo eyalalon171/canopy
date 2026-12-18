@@ -15,6 +15,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   realpathSync,
   rmSync,
@@ -29,6 +30,20 @@ import { launchCanopy, ROOT, SHORT_READS, typeLine } from './app';
 
 let workLink = '';
 let work = '';
+
+/** T7-51: the Window rows *Activity* wrote in a data folder, as [action, text], oldest first. */
+function windowLines(data: string): string[][] {
+  const dir = join(data, 'activity');
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir)
+    .filter((name) => name.endsWith('.jsonl'))
+    .sort()
+    .flatMap((name) => readFileSync(join(dir, name), 'utf8').split('\n'))
+    .filter((line) => line.trim() !== '')
+    .map((line) => JSON.parse(line) as Record<string, unknown>)
+    .filter((row) => row['kind'] === 'window')
+    .map((row) => [String(row['action']), String(row['text'])]);
+}
 
 /** git with no user or system config, so the user's hooks or settings can't change a run. */
 function git(cwd: string, ...args: string[]): string {
@@ -315,6 +330,14 @@ test("Canopy's session: the ask line, off in Settings; New conversation starts i
     await d.type(next, 'prompt a new start');
     await d.type(next, 'done');
     await expect(d.canopyCard).toHaveAttribute('data-light', 'seen');
+    // T7-51: its start, the New conversation's end and the new start are each a Window row in *Activity*.
+    await expect
+      .poll(() => windowLines(data))
+      .toEqual([
+        ['started', 'Session started'],
+        ['ended', "Session ended: the user's New conversation"],
+        ['started', 'Session started'],
+      ]);
   } finally {
     await first.app.close();
   }
