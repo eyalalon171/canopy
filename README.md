@@ -19,7 +19,7 @@ session, the *lead*, start a batch of others from that plan, watch them, and mer
 **You need** [git](https://git-scm.com), and [Claude Code](https://code.claude.com) installed as `claude` and logged
 in (run `claude` once in a terminal first).
 
-1. **Install.** Download the `.dmg` (macOS) or `.AppImage` (Linux) from the
+1. **Install.** Download the `.dmg` for your Mac from the
    [latest release](https://github.com/eyalalon171/canopy/releases) and open it. The builds aren't signed yet, so
    macOS refuses it the first time: [Install](#macos) says how to get past that. With no repository added yet, the
    window checks that Claude Code is installed and signed in and that git is there (and `gh`, which is optional),
@@ -139,14 +139,12 @@ from the Finder or the Dock. Until you add a repository, its window checks both,
 ([user guide](docs/guide.md#repos-sessions-and-worktrees)); it never installs anything itself.
 
 Download the file for your machine from the [latest release](https://github.com/eyalalon171/canopy/releases).
-`SHA256SUMS` beside them lets you check a download: `shasum -a 256 -c SHA256SUMS --ignore-missing` on macOS,
-`sha256sum -c SHA256SUMS --ignore-missing` on Linux.
+`SHA256SUMS` beside them lets you check a download: `shasum -a 256 -c SHA256SUMS --ignore-missing`.
 
 | File | For |
 |---|---|
 | `Canopy-<version>-arm64.dmg` | macOS, Apple silicon |
 | `Canopy-<version>-x64.dmg` | macOS, Intel |
-| `Canopy-<version>-x86_64.AppImage` | Linux, x64 |
 
 ### macOS
 
@@ -162,11 +160,9 @@ Download the file for your machine from the [latest release](https://github.com/
 
 ### Linux
 
-1. `chmod +x Canopy-<version>-x86_64.AppImage`, then run it.
-2. Canopy's status hooks need an `nc` that supports `-U` (OpenBSD netcat; on Debian and Ubuntu, `netcat-openbsd`).
-   Older distributions may also need FUSE 2 (`libfuse2`) to run an AppImage.
-
-The end-to-end tests run on macOS only, so Linux is less tested.
+There's no Linux build for now ([#274](https://github.com/eyalalon171/canopy/issues/274)): v0.6.0 is the first
+release without one, as no one was using it. Canopy still runs on Linux [from source](#from-source), less tested than
+on macOS; its status hooks need an `nc` that supports `-U` (OpenBSD netcat; on Debian and Ubuntu, `netcat-openbsd`).
 
 ### From source
 
