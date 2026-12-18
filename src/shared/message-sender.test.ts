@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { MessageEntry } from './api';
-import { APP_NAME, knownSenders, senderName } from './message-sender';
+import { APP_NAME, deliveredMessage, knownSenders, senderName } from './message-sender';
 
 function entry(
   id: string,
@@ -59,6 +59,26 @@ describe('senderName (T7-27, T7-53)', () => {
       expect(by(once, 's1', named)).toBe(once);
       expect(senderName(once, { known: new Map([['Session-2', 'Session 2']]) })).toBe(once);
     }
+  });
+});
+
+describe('deliveredMessage (T7-57)', () => {
+  const log = [
+    entry('m1', 'Session 2', 's1', { at: 1, settledAt: 2, text: 'first' }),
+    entry('m2', 'Session 2', 's1', { at: 5, settledAt: 6, text: 'newest' }),
+    entry('m3', 'Session 2', 's1', { at: 9, status: 'held', text: 'held' }),
+    entry('m4', 'Session 2', 's9', { at: 9, text: 'elsewhere' }),
+    entry('m5', 'Session 3', 's1', { at: 9, text: 'another sender' }),
+  ];
+
+  it('finds the newest message delivered to the receiver from the sender, by its name or its handle', () => {
+    expect(deliveredMessage(log, 's1', 'Session 2')?.text).toBe('newest');
+    expect(deliveredMessage([...log].reverse(), 's1', 'Session-2')?.text).toBe('newest');
+  });
+
+  it('finds none held, delivered elsewhere, or from no such sender', () => {
+    expect(deliveredMessage(log.slice(2, 4), 's1', 'Session 2')).toBeUndefined();
+    expect(deliveredMessage(log, 's1', 'Session 4')).toBeUndefined();
   });
 });
 

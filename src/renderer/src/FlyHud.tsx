@@ -20,7 +20,7 @@ import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from 're
 
 import type { TurnRow } from '../../shared/activity';
 import type { MessageEntry } from '../../shared/api';
-import { senderName, wrapperName } from '../../shared/message-sender';
+import { deliveredMessage, senderName } from '../../shared/message-sender';
 import type { RepoBatch } from '../../shared/batch';
 import { FLY_PROMPT_MAX, oneLine, type FlyCard, type FlyTurnStart } from '../../shared/fly';
 import type { RepoPlan } from '../../shared/plan';
@@ -277,14 +277,7 @@ function askedText(
 ): string {
   if (opening.from !== 'message' || opening.sender === undefined)
     return oneLine(opening.prompt ?? '', FLY_PROMPT_MAX);
-  let found: MessageEntry | undefined;
-  for (const entry of log) {
-    if (entry.status !== 'delivered' || entry.to.sessionId !== receiverId) continue;
-    if (entry.from.name !== opening.sender && wrapperName(entry.from.name) !== opening.sender)
-      continue;
-    if (found === undefined || (entry.settledAt ?? entry.at) >= (found.settledAt ?? found.at))
-      found = entry;
-  }
+  const found = deliveredMessage(log, receiverId, opening.sender);
   return found === undefined ? '' : oneLine(found.text, FLY_PROMPT_MAX);
 }
 
