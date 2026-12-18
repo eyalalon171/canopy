@@ -315,7 +315,7 @@ file wins.
   changes later ones last, and each result read from what it left behind. **It is a watched walk** (maintainer,
   2026-12-18, sprint 4.5): the user only does the steps, and Claude launches the check Canopy shown with
   `pnpm walk launch`, reads it and never drives it, follows `pnpm walk watch`, marks each step on the page from its
-  evidence, asks the user only about looks, and stops the walk at the first failure (`docs/workflow.md` →
+  evidence, leaves the user to mark only looks, and stops the walk at the first failure (`docs/workflow.md` →
   *sprint-close*). This repo's own: **its throwaway repo is under `canopy-e1/`**, with its plan and files, run in a
   build or the `pnpm dev` command, and **the walk's repos
   differ from their first letter** (T4-47: *b30* beside *b30s*). **The settings it names are Canopy's** (a repo's
@@ -325,7 +325,7 @@ file wins.
   window shows** (the full sidebar's own buttons, *Stop* and *Reopen*; a step that wants a *turn ended* card selects
   another session first) **and sessions as Canopy numbers them, per repo** (T4-40: each repo's first is *Session 1*).
   **A step that has a session run something is trialled in a real session first** (T4-42: Claude refused a bare
-  `sleep 60`). A close-timing step is run by Claude in the hidden built app. Each step is checked against the repos'
+  `sleep 60`), unless it is carried over unchanged from a walk that passed (sprint 4.5). A close-timing step is run by Claude in the hidden built app. Each step is checked against the repos'
   git state, Canopy's session API, its `messages.json` log and **every session's transcript** (T4-21): the ids are in
   the data folder's `sessions.json`, each transcript is `~/.claude/projects/<its folder, each / and . as
   ->/<id>.jsonl`, and `pnpm transcript <data folder>` prints them (T5-74; `--session`, `--last <n>`, `--full`).

@@ -15,6 +15,7 @@ touches:
   - plugin/skills/sprint-close/SKILL.md
   - docs/workflow.md
   - CLAUDE.md
+  - tsconfig.json
 issues: []
 ---
 
@@ -55,28 +56,28 @@ issues: []
 
 ## Plan
 
-- [ ] **P1** `pnpm walk launch <data folder> [app]` starts the check Canopy **shown**, with `CANOPY_USER_DATA_DIR` set to
+- [x] **P1** `pnpm walk launch <data folder> [app]` starts the check Canopy **shown**, with `CANOPY_USER_DATA_DIR` set to
   that folder and without `ELECTRON_RENDERER_URL` or any `CANOPY_*` session variable; it refuses a data folder outside
   the system's temporary folder, so it can never open the maintainer's own data. `app` defaults to the `pnpm dist`
   build for this machine.
-- [ ] **P2** The launcher serves only reads on `127.0.0.1`: the text and attributes of a selector, the sidebar's
+- [x] **P2** The launcher serves only reads on `127.0.0.1`: the text and attributes of a selector, the sidebar's
   sessions, and a screenshot of the window. It has no route that clicks, types, presses a key or evaluates script; a
   unit test lists its routes.
-- [ ] **P3** `pnpm walk watch <data folder>` prints one line per event: a new *Activity* row (a turn's start and end, a
+- [x] **P3** `pnpm walk watch <data folder>` prints one line per event: a new *Activity* row (a turn's start and end, a
   call, a Window row), a message's status change in `messages.json`, a change in `batch.json`, a tool call or answer in
   a transcript of the data folder's sessions, and a repo's `HEAD` or branch change. A prompt or reply is cut to 120
   characters, and nothing from outside the data folder's sessions and repos is printed.
-- [ ] **P4** A walk's steps live in a `steps.json` published beside the page. Each step has its text, its `check` (what
+- [x] **P4** A walk's steps live in a `steps.json` published beside the page. Each step has its text, its `check` (what
   in the watcher's events or the files passes it, and what fails it) and `look: true` when it needs the user's eyes.
-- [ ] **P5** The page template (`tools/walk/page/`, T4-69's page with T4-67's save fix) shows each step's Claude line
+- [x] **P5** The page template (`tools/walk/page/`, T4-69's page with T4-67's save fix) shows each step's Claude line
   (*watching*, *✓ passed* with its evidence, *✗ failed*, *looks right, confirm?* with a screenshot). Its progress
   counts Claude's marks and the user's, and the user's mark wins over Claude's.
-- [ ] **P6** A failure puts a red banner at the top naming the step and what failed, greys the steps after it, sends a
+- [x] **P6** A failure puts a red banner at the top naming the step and what failed, greys the steps after it, sends a
   Mac notification and a chat message with the evidence, the cause and the three choices; the banner clears only on
   the user's choice.
-- [ ] **P7** A live edit of a step reads every record of the page's data first, republishes the page alone, and tells
+- [x] **P7** A live edit of a step reads every record of the page's data first, republishes the page alone, and tells
   the user what changed; the marks, notes and screenshots read before are all there after.
-- [ ] **P8** `/canopy:sprint-close` step 5 says the method in the user's words (Decisions 1–8), with no names from this
+- [x] **P8** `/canopy:sprint-close` step 5 says the method in the user's words (Decisions 1–8), with no names from this
   repo; `docs/workflow.md` → *sprint-close* names `pnpm walk launch` and `watch`, the files read and the page template;
   `CLAUDE.md`'s manual-check rule says so, and that a walk's window is the one launch that is shown.
 - [ ] **P9** T4-69's steps 13–31 are walked watched on its data folder: each step marked by Claude or confirmed by the
@@ -85,12 +86,13 @@ issues: []
 ## Testing
 
 ### Automated tests
-- [ ] `pnpm check` passes, and the gate `pnpm ci:report` on the sprint PR
-- [ ] The launcher: its route list holds only reads; a data folder outside the temporary folder is refused; the
+- [x] `pnpm check` passes, and the gate `pnpm ci:report` on the sprint PR: in batch 9, the worker's narrowed check
+  (typecheck, lint, format and the related unit tests of every changed file); the gate is the train's
+- [x] The launcher: its route list holds only reads; a data folder outside the temporary folder is refused; the
   launch environment has no `ELECTRON_RENDERER_URL` or `CANOPY_*` session variable
-- [ ] The watcher: each kind of event from a fixture cut from a real walk's data folder, keeping only the fields it
+- [x] The watcher: each kind of event from a fixture cut from a real walk's data folder, keeping only the fields it
   reads; a reply cut to 120 characters
-- [ ] The page's step logic (a check against events, the user's mark winning, the steps after a failure greyed), as a
+- [x] The page's step logic (a check against events, the user's mark winning, the steps after a failure greyed), as a
   unit test of its script
 
 ### Manual verification
@@ -122,14 +124,47 @@ issues: []
 
 ## Open questions
 
-- **Real keys in a Playwright window**: do the user's own keys reach the shown window as they do Canopy launched from
-  Terminal, ⌘. and ⌘Esc included (T4-52)? Trial at the opening.
-- **Two steps with the same event**: the next open step wins; when that's ambiguous, Claude asks in the chat.
-- **The monitor's 30-minute limit**: the watcher is re-armed at each expiry; say in the skill that a long walk needs
-  it.
-- **Claude's screenshots on the page**: uploaded with the artifact's assets, or kept beside the page as files.
+All four settled at the opening (Log, 2026-12-18):
+
+- ~~**Real keys in a Playwright window**~~: they reach it as they reach a Canopy launched from Terminal.
+- ~~**Two steps with the same event**~~: the next open step wins; when that's unclear, Claude asks in the chat (the
+  skill's step 5; `pnpm walk watch --steps` matches only the next open step).
+- ~~**The monitor's 30-minute limit**~~: the watcher starts again at each expiry with `--since` the time of its last
+  line; the skill says a watcher run under a time limit is started again.
+- ~~**Claude's screenshots on the page**~~: uploaded as the artifact's assets (`upload_asset`), their ids in Claude's
+  mark, as the user's own screenshots are.
 
 ## Log
 
 - 2026-12-18 — planned; seed: the maintainer's interview during T4-69's walk, after step 12
 - 2026-12-18 — opened (planned 2026-12-18), in Session 1's batch 9 as its only item
+- 2026-12-18 — open question 1's trial: the main checkout's `dist/` build launched shown by Playwright exactly as
+  `pnpm walk launch` launches it, on a data folder of its own under the system's temporary folder, with a passive key
+  log in main (`before-input-event`) and in the page (`keydown`). The maintainer pressed v, i, Esc, ⌘,, Esc, ⌘.,
+  ⌘Esc and typed *hello*: every key reached main and the page; ⌘, opened *Settings*; ⌘. reached main, which kept it
+  from the page (T7-28's leave key); ⌘Esc arrived only as a plain Escape, as T7-28 found from Terminal. Decision 2
+  holds: the walk's window takes the user's real keys
+- 2026-12-18 — open questions 2 to 4 settled (*Open questions*); Claude's marks reach the page through its storage
+  (`db_write` on `claude/<id>`), the stop through `walk/failure`, which the page's banner buttons or Claude write the
+  user's choice to
+- 2026-12-18 — P1 to P7 in `tools/walk/` (`pnpm walk launch`, `watch`, `page`, `notify`); its own `tsconfig.json`
+  (the DOM types the launcher's reads need), referenced from the root one, a file outside *touches*. The watcher run
+  read-only on T4-69's data folder printed its Activity rows and both birch sessions' and Canopy's transcripts; its
+  sessions named as Canopy numbers them (`sessions.json`'s `number` and `repoPath`). The page rendered with a stub
+  storage in a headless Chrome: Claude's lines, the user's mark winning, the stop naming the step, the steps after it
+  greyed; the section bar now sticks under the stop
+- 2026-12-18 — the launcher's own test: `pnpm walk launch` shown on a throwaway data folder: `/sessions`, `/text` and
+  `/screenshot` answered from the real window, `POST` got 405 and `/click` 404; the window and its server closed when
+  the launch was stopped
+- 2026-12-18 — P8: the skill's step 5, `docs/workflow.md` and `CLAUDE.md` (the maintainer approved the `CLAUDE.md`
+  edits: the manual-check rule, the walk page from the template, the one shown launch, and a `tools/walk/` row in the
+  repo map)
+- 2026-12-18 — the changed skill read by three fresh sessions (`claude -p --plugin-dir <worktree>/plugin --model
+  claude-haiku-5-5`, read-only tools, no input, under `env -u` for each `CANOPY_*` variable; `~/.claude.json`'s keys
+  the same before and after). The first answered all seven checks from the bullet's own lines and named no repo in
+  it, and flagged three tensions with step 5's other bullets; the second and third, with `CLAUDE.md` and
+  `docs/workflow.md`, two more. Fixed: a carried-over step's trial (the skill says it narrows step 5's trial, and
+  `CLAUDE.md`'s T4-42 rule names the exception, Decision 7), a close-timing step run outside the shown window, a skip
+  after a failure as the explicit deferral with its follow-up among the close's, *the user marks only looks* in place
+  of *asks only about looks*, the user's mark from what they saw, and the launch's `CANOPY_USER_DATA_DIR` named. Left:
+  `CLAUDE.md`'s *run in a build or the `pnpm dev` command*, from before this sprint

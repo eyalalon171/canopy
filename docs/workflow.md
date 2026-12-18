@@ -90,8 +90,9 @@ the skills and `plugin/reference/conventions.md`; its sprint file's Log has the 
     `walk/notice` (`text`), each written by Claude with `db_write`. A walk continued from an earlier page republishes
     that artifact from the template with the same step ids, so its marks stay.
   - **The window:** `pnpm walk launch <data folder>` (in a batch, through its lock), run in the background: the
-    `pnpm dist` build shown, on a data folder under the system's temporary folder (it refuses any other), without
-    `ELECTRON_RENDERER_URL`, `CANOPY_*` or Claude Code's own variables. Its first line names its read server on
+    `pnpm dist` build shown, on a data folder under the system's temporary folder (it refuses any other), with
+    `CANOPY_USER_DATA_DIR` that folder and without `ELECTRON_RENDERER_URL`, any other `CANOPY_*` or Claude Code's own
+    variables. Its first line names its read server on
     `127.0.0.1`: `GET /sessions`, `/text?selector=<css>` and `/screenshot`, nothing else. Its shown window takes the
     user's real keys as a Terminal launch does, ⌘, and ⌘. included, and ⌘Esc arrives as neither (sprint 4.5's
     opening trial).
