@@ -325,6 +325,7 @@ script, left out of 2.4's Settings, moved to sprint 5.2 (maintainer, 2026-12-08)
 | T4-92 | ADR 0024's lines on `ci:report`'s two clones still describe the Linux container T4-88 removed | ⚪ | T4-88's grep (the third batch of 2026-12-18); no class | A one-line amendment to ADR 0024; low | |
 | T4-93 | `service.test.ts`'s *BatchService merge (sprint 7.4, P7)* tests run 1.1–1.8 s each with real git, over the 1 s unit budget | ⚪ | T5-154's verbose run (the third batch of 2026-12-18); no class | Make them faster, or say in the file why they need the time | |
 | T4-94 | The README's Fly screenshot predates Fly's key strips (T7-58) and the HUD's head and reveal (T7-61) | ⚪ | T7-58 (the third batch of 2026-12-18); no class | `pnpm screenshots` once the batch is on `main`, its images checked | |
+| T4-95 | `vitest related` missed `src/main/messages/sender-name.test.ts`, T7-53's guard, which reads every file under `src/` with `readdirSync`: T7-61's close passed, and the train's gate (fb0353f) failed on its `wrapperName` call in `FlyHud.tsx` | ⚪ | the train's gate (the third batch of 2026-12-18); class related-misses | With T4-71, whose resolver or lint should cover a test that walks a folder | |
 
 ### 5 — Plans
 
@@ -698,7 +699,7 @@ Bug classes: a kind of fault that came back in more than one follow-up, each wit
 | `linked-paths` | A path is compared unresolved, through a linked folder | T7-52 | 🟢 guard done; T5-146 open |
 | `sender-name` | A message's sender is named differently in each place | T7-53 | 🟢 guard done |
 | `e2e-budget` | An e2e test runs over its 8 s budget | T4-68 | 🟢 guard done; T4-76, T4-77 open |
-| `related-misses` | `vitest related` misses a test the change affects | T4-71 | 🟡 guard open; T4-70 open |
+| `related-misses` | `vitest related` misses a test the change affects | T4-71 | 🟡 guard open; T4-70, T4-95 open
 | `skills-fresh-read` | A fresh read of the skills finds a gap or a contradiction between them | T5-148 | 🟡 guard open |
 | `mode-wording` | A notice names a full-auto batch's mode as semi-auto | T5-154 | 🟢 guard done; T5-162 open
 | `typed-prompt` | A first command is typed into the terminal rather than passed | T5-143 | 🟢 guard done |
@@ -706,7 +707,7 @@ Bug classes: a kind of fault that came back in more than one follow-up, each wit
 ## Changelog
 
 ### 2026-12-18 — v0.6.0 started
-- add: T4-90 to T4-94, T5-161 to T5-163 and T7-62 to T7-64, the batch's follow-ups; T7-32, T4-86 and T4-87 to Deferred with a Linux item; the class `mode-wording` guarded
+- add: T4-90 to T4-95, T5-161 to T5-163 and T7-62 to T7-64, the batch's follow-ups; T7-32, T4-86 and T4-87 to Deferred with a Linux item; the class `mode-wording` guarded
 - ci: T4-88 🟢, `pnpm ci:report` on the Mac alone and CI's push skip on `ci:local (macOS)`; T4-79 🟢 folded in (#286)
 - feat: T7-58 and T7-59 🟢, Fly's keys in a strip in every view, and ⌘⇧F with Window → Fly, caught in main (#285)
 - reshape: T7-61 🟢 with T7-56 and T7-57, the HUD keeps its dialog in view through a drag, a tall card shows from its top, and its head names the open turn (#288)
