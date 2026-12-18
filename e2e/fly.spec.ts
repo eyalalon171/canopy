@@ -1308,10 +1308,19 @@ test.describe('the focus, the pop-out and the HUD (sprint 7.8)', () => {
             }),
         );
       };
-      // T7-38: a window resize that pushes the waiting dialog below the fold scrolls it into view again.
-      const tall = await top();
+      // T7-56 (the spike's B): the permission card, taller than the body, shows from its top, its answer held at the
+      // body's foot; so through a resize (T7-38's re-reveal of a dialog that fits is T7-61's test, below).
+      const card = centre.locator('.fly-hud-card');
+      /** The card's top at the body's, and it runs past the body's foot. */
+      const fromTop = async () => {
+        const [b, c] = [await body.boundingBox(), await card.boundingBox()];
+        return (
+          b !== null && c !== null && Math.abs(c.y - b.y) < 2 && c.y + c.height > b.y + b.height
+        );
+      };
+      await poll(fromTop).toBe(true);
       await resize(600);
-      await poll(top).toBeGreaterThan(tall);
+      await poll(fromTop).toBe(true);
       await poll(inside).toBe(true);
       const at = await top();
       expect(at).toBeGreaterThan(0);
@@ -1344,6 +1353,83 @@ test.describe('the focus, the pop-out and the HUD (sprint 7.8)', () => {
       // Its key still answers.
       await page.keyboard.press('a');
       await soon(session('s1')).not.toHaveAttribute('data-light', 'needs_you');
+    } finally {
+      await app.close();
+    }
+  });
+
+  test("a drag of the window's edge, a few pixels a frame, keeps the HUD's waiting dialog in view as one resize does (T7-61)", async () => {
+    const repo = makeRepo('hud-drag');
+    const data = dataWith('data-hud-drag', [repoEntry(repo, 'hud-drag')]);
+    const reply = Array.from(
+      { length: 60 },
+      (_, n) => `- line ${String(n + 1)} of a long reply`,
+    ).join('\\n');
+    const { app, page } = await launchCanopy({
+      data,
+      pick: repo,
+      claudeConfigDir: join(work, 'claude-config-hud-drag'),
+      env: { CANOPY_FAKE_REPLY: reply },
+    });
+    const { session, terminal, type, flyButton, fly, row } = helpers(page);
+    try {
+      await app.evaluate(({ BrowserWindow }) => {
+        BrowserWindow.getAllWindows()[0]?.setSize(1280, 800);
+      });
+      await page.getByRole('button', { name: 'New session in hud-drag' }).click();
+      await soon(terminal('s1')).toContainText('fake agent ready');
+      for (let n = 0; n < 2; n++) {
+        await type('s1', 'work');
+        await soon(session('s1')).toHaveAttribute('data-light', 'working');
+        await type('s1', 'done');
+        await soon(session('s1')).not.toHaveAttribute('data-light', 'working');
+      }
+      // A plan's dialog, whose answer, unlike a permission's (T7-56) or a question's row (T7-30), isn't held at the
+      // body's foot: only the reveal keeps it in view.
+      await type('s1', 'work');
+      await type('s1', 'flyplan');
+      await soon(session('s1')).toHaveAttribute('data-light', 'needs_you');
+      await flyButton.click();
+      await fly.getByRole('button', { name: 'Inbox' }).click();
+      await row('Session 1').click();
+      await page.keyboard.press('Enter');
+      const centre = fly.getByRole('group', { name: 'HUD' }).locator('.fly-hud-centre');
+      const body = centre.locator('.fly-hud-body');
+      const approve = centre.getByRole('button', { name: 'Approve', exact: true });
+      // Its turns loaded, so no later reveal on their arrival runs after the drag below.
+      await soon(centre.locator('.fly-reply')).toHaveCount(2);
+      const inside = async () => {
+        const [b, a] = [await body.boundingBox(), await approve.boundingBox()];
+        return a !== null && b !== null && a.y >= b.y && a.y + a.height <= b.y + b.height + 1;
+      };
+      await poll(inside).toBe(true);
+      // T4-81's walk, step 14: the window's bottom edge dragged up, a step every frame. Each step's layout comes before
+      // the scroll event of the reveal the step before made, which then found the answer below the fold again.
+      await app.evaluate(async ({ BrowserWindow }) => {
+        const win = BrowserWindow.getAllWindows()[0];
+        for (let h = 800; h >= 660; h -= 4) {
+          win?.setSize(1280, h);
+          await new Promise((done) => setTimeout(done, 16));
+        }
+      });
+      await poll(() =>
+        page.evaluate(() => (globalThis as unknown as { innerHeight: number }).innerHeight),
+      ).toBeLessThan(640);
+      // Two frames: a ResizeObserver runs in the frame after the layout that changed a size.
+      await page.evaluate(
+        () =>
+          new Promise((done) => {
+            const frame = (
+              globalThis as unknown as { requestAnimationFrame: (f: () => void) => void }
+            ).requestAnimationFrame;
+            frame(() => {
+              frame(() => {
+                done(undefined);
+              });
+            });
+          }),
+      );
+      expect(await inside()).toBe(true);
     } finally {
       await app.close();
     }
@@ -1597,6 +1683,10 @@ test.describe("a message's sender named as the sidebar names it (T7-27, T7-12)",
       await soon(centre).toHaveAttribute('aria-label', 'Session 1, in the centre');
       // The open turn: the sender main read back from its message log (the card's and the detail's too).
       await soon(centre.locator('.fly-turn-open .fly-started-label')).toHaveText('From Session 2');
+      // T7-57: and in the head's strip, who started it and the message's text, which the turn carries only once ended.
+      await soon(centre.locator('.fly-hud-strip .fly-hud-asked')).toHaveText(
+        `From Session 2: ${text}`,
+      );
 
       // The turn ends: its row, from *Activity*, names the sender the window reads back from its copy of the log.
       writeFileSync(release, '');
