@@ -181,6 +181,18 @@ comes before the id because a branch name can't hold `:`. A sprint file's `branc
 the name; in a keyed plan's file it is written keyed (`sprint-ops-1.2-<slug>`), or the branch is taken for the first
 plan's.
 
+## Parts Canopy doesn't read
+
+Two parts the workflow plugin's skills keep are named here so a repo knows they're safe; Canopy reads neither, and a
+plan without them reads the same ([ADR 0018](adr/0018-plan-format.md), noted 2026-12-18):
+
+- **`## Problems`** in the roadmap: one table of bug classes, `Class` (a kebab-case slug), `Cause` (a sentence),
+  `Guard` (its guard row's id, or `none`) and `Status` (a status mark). A task names its class in its `Source` cell as
+  `class <slug>`, beside any `#<n>`; only the `#<n>` names an issue. This is not the problems *Plans* shows, which are
+  rows it couldn't read.
+- **A Changelog archive**, a Markdown file beside the roadmap (`changelog-archive.md` by default) with the entries
+  past the roadmap's newest 25, in the same `### <YYYY-MM-DD> — <title>` form, newest first.
+
 ## What's free
 
 Everything else: the text above and between sections, other sections, extra columns (this repo's `Source` and

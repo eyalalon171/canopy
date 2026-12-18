@@ -387,7 +387,7 @@ pnpm install
 ## The workflow plugin
 
 Canopy ships a Claude Code plugin with skills that keep a plan in [its format](plan-format.md): `/canopy:plan-init`
-(a first roadmap for a repo with none, from what the repo has), `/canopy:task` (add, update, finish or list tasks),
+(a first roadmap for a repo with none, from what the repo has), `/canopy:task` (add, update, finish or list tasks), `/canopy:record` (an event written into the plan once),
 `/canopy:sprint-plan`, `/canopy:sprint-start`, `/canopy:sprint-resume`, `/canopy:sprint-close`, `/canopy:interview` (a
 design interview before decision-dense work), `/canopy:commit-message`, `/canopy:worktree` (parallel sessions in
 worktrees), `/canopy:plan-batch` (a proposed next batch, read-only) and `/canopy:batch` (a
