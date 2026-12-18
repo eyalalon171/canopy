@@ -217,13 +217,18 @@ test('remove_worktree refuses a dirty worktree, ends its sessions before checkin
     await soon(asks).toHaveCount(0);
   };
 
-  // Local settings in the repo's folder (the test's own fixture), which a worktree Canopy makes gets a copy of (T5-45,
-  // T5-54): its removal must still go through (T5-58), and names the copy once it changed (T5-54).
-  writeFileSync(join(repo, '.gitignore'), '.claude/settings.local.json\n');
+  // Local files in the repo's folder (the test's own fixtures). A worktree Canopy makes gets a copy of its `.env`
+  // (T5-54), and none of its local settings, which Claude Code reads from the repo's folder in a worktree (T5-140). Its
+  // removal must still go through (T5-58), and names a copy once it changed (T5-54).
+  writeFileSync(join(repo, '.gitignore'), '.claude/settings.local.json\n.env\n');
   git(repo, 'add', '.gitignore');
-  git(repo, 'commit', '-q', '-m', 'ignore local settings');
+  git(repo, 'commit', '-q', '-m', 'ignore local files');
   mkdirSync(join(repo, '.claude'));
-  writeFileSync(join(repo, '.claude', 'settings.local.json'), '{}\n');
+  // As Claude Code writes them: one entry a line.
+  const rules = (...allow: string[]) =>
+    JSON.stringify({ permissions: { allow: ['Bash(ls)', ...allow] } }, null, 2) + '\n';
+  writeFileSync(join(repo, '.claude', 'settings.local.json'), rules());
+  writeFileSync(join(repo, '.env'), 'A=1\n');
 
   await page.getByRole('button', { name: 'New session in rm-repo' }).click();
   await soon(terminal('s1')).toContainText('fake agent ready');
@@ -236,8 +241,9 @@ test('remove_worktree refuses a dirty worktree, ends its sessions before checkin
   );
   await soon(terminal('s3')).toContainText('fake agent ready');
   const settings = join(folder, '.claude', 'settings.local.json');
-  expect(lstatSync(settings).isFile()).toBe(true);
-  expect(readFileSync(settings, 'utf8')).toBe('{}\n');
+  expect(existsSync(join(folder, '.claude'))).toBe(false);
+  expect(lstatSync(join(folder, '.env')).isFile()).toBe(true);
+  expect(readFileSync(join(folder, '.env'), 'utf8')).toBe('A=1\n');
   await soon(page.getByRole('region', { name: 'A session asks you' })).toHaveCount(0);
 
   // end_session: the other session in its repo ends after Confirm, as the sidebar's Stop ends it.
@@ -310,16 +316,23 @@ test('remove_worktree refuses a dirty worktree, ends its sessions before checkin
   await soon(terminal('s1')).toContainText(`rm-repo-${branch} ended first, and stays ended.`);
   expect(existsSync(folder)).toBe(true);
 
-  // Removed, asked again: no session runs there now. Its local settings changed there, as a session's "don't ask
-  // again" writes them: the ask names the copy, for the user to decide (T5-54). The folder goes, the copy with it and
-  // the repo folder's kept, the branch stays, and its copy on origin goes on its tick.
+  // Removed, asked again: no session runs there now. Its `.env` changed there: the ask names the copy, for the user to
+  // decide (T5-54). It also holds a copy of the local settings, as T5-54's builds made one, which the repo folder's
+  // file only grew from since, as a session's "don't ask again" saves its rule there: stale, so not named (T5-140).
+  // The folder goes, the copies with it and the repo folder's kept, the branch stays, and its copy on origin goes on
+  // its tick.
   rmSync(join(folder, 'late.txt'));
-  writeFileSync(settings, '{"permissions":{"allow":["Bash(ls)"]}}\n');
+  writeFileSync(join(folder, '.env'), 'A=2\n');
+  mkdirSync(join(folder, '.claude'));
+  writeFileSync(settings, rules());
+  writeFileSync(join(repo, '.claude', 'settings.local.json'), rules('Bash(git commit *)'));
   await type('s1', `api remove_worktree {"branch":"${branch}"}`);
   await soon(asks).toContainText(`Remove rm-repo’s worktree on ${branch}`);
   await soon(asks).not.toContainText('Ends first');
+  await soon(asks).toContainText('Changed here, and different from the repo’s own folder: .env.');
+  // The stale copy only in its notes, behind *Details*: nothing of the user's to decide.
   await soon(asks).toContainText(
-    'Changed here, and different from the repo’s own folder: .claude/settings.local.json.',
+    '.claude/settings.local.json: an older copy of the repo folder’s, which only gained lines since',
   );
   const onOrigin = asks.getByRole('checkbox', {
     name: /^Also delete its copy on origin with git push --delete/,
@@ -337,7 +350,10 @@ test('remove_worktree refuses a dirty worktree, ends its sessions before checkin
   await poll(() => existsSync(folder)).toBe(false);
   expect(git(repo, 'branch', '--list', '--format=%(refname:short)', branch).trim()).toBe(branch);
   expect(git(origin, 'branch', '--list', branch).trim()).toBe('');
-  expect(readFileSync(join(repo, '.claude', 'settings.local.json'), 'utf8')).toBe('{}\n');
+  expect(readFileSync(join(repo, '.claude', 'settings.local.json'), 'utf8')).toBe(
+    rules('Bash(git commit *)'),
+  );
+  expect(readFileSync(join(repo, '.env'), 'utf8')).toBe('A=1\n');
 
   await app.close();
 });

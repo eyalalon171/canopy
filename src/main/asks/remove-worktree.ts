@@ -12,7 +12,9 @@
  *    worktree's own; T5-46). Compared byte for byte, a folder entry by entry and a link by its target, never followed.
  *    A copy of the local files a new worktree gets (`.claude/settings.local.json`, a top-level `.env*`: T5-54) that
  *    changed here, a regular file in both folders, isn't refused: the ask names it, never its content, for the user
- *    to decide, and such an ask waits for the user's *Confirm* even in a semi-auto batch.
+ *    to decide, and such an ask waits for the user's *Confirm* even in a semi-auto batch. A copy of the local settings
+ *    the repo folder's file only grew from since (T5-140: Claude Code saves a worktree's *don't ask again* rule there,
+ *    never in the copy) is stale, not changed: removed with the worktree, with no ask of its own.
  *
  * Anything else is refused: ADR 0005's file-by-file carry-over stays Phase 3's. On *Confirm* the sessions running there
  * end, then the checks run again (T5-61; refused, the sessions stay ended), and `git worktree remove` runs without
@@ -33,7 +35,7 @@ import type { AskChoice } from '../../shared/asks';
 import { git, GitError } from '../git';
 import { ranBy, type AskHow, type AskSpec } from './list';
 import { shownFolder } from './shown-path';
-import { isLocalFile, LOCAL_SETTINGS } from '../worktree-local-files';
+import { grewFrom, isLocalFile, LOCAL_SETTINGS } from '../worktree-local-files';
 import type { Worktree } from '../worktrees';
 
 /**
@@ -118,6 +120,8 @@ interface Removable {
   readonly copies: readonly string[];
   /** T5-54: copies of the local files changed here, and different from the repo folder's: the user decides. */
   readonly differing: readonly string[];
+  /** T5-140: copies of the local settings the repo folder's only grew from: removed with the worktree, no ask. */
+  readonly stale: readonly string[];
   /** `origin/<branch>`, when the last fetch left one. */
   readonly remote: OriginCopy | undefined;
 }
@@ -198,6 +202,12 @@ export async function checkRemove(
       ...(checked.copies.length === 0
         ? []
         : [`Ignored, and the same in the repo’s own folder: ${listed(checked.copies)}.`]),
+      // T5-140: in the notes only, as nothing is the user's to decide.
+      ...(checked.stale.length === 0
+        ? []
+        : [
+            `${listed(checked.stale)}: an older copy of the repo folder’s, which only gained lines since, as Claude Code saves a rule there: removed with it.`,
+          ]),
       ...(remote === undefined || remote.merged
         ? []
         : [
@@ -334,6 +344,7 @@ export async function checkRemovable(
   const kept: string[] = [];
   const copies: string[] = [];
   const differing: string[] = [];
+  const stale: string[] = [];
   for (const entry of ignored.out.split('\0').filter((e) => e !== '')) {
     if (rebuildable(entry)) continue;
     const path = entry.replace(/\/$/, '');
@@ -353,13 +364,21 @@ export async function checkRemovable(
     }
     let same = true;
     for (const l of local) {
-      const state = await compareLocal(join(folder, l), join(repoPath, l));
+      let state: LocalState | 'stale' = await compareLocal(join(folder, l), join(repoPath, l));
+      // T5-140: a copy of the local settings the repo folder's file only grew from is stale, and goes with the rest.
+      if (
+        state === 'differs' &&
+        l === LOCAL_SETTINGS &&
+        (await grown(join(folder, l), join(repoPath, l)))
+      )
+        state = 'stale';
       // git may list both a folder and the file in it: each named once.
+      if (state === 'stale' && !stale.includes(l)) stale.push(l);
       if (state === 'differs' && !differing.includes(l)) differing.push(l);
       else if (state === 'own' && !kept.includes(l)) kept.push(l);
       if (state === 'differs' || state === 'own') same = false;
     }
-    if (same) copies.push(entry);
+    if (same && !stale.includes(path)) copies.push(entry); // a stale copy has its own note
   }
   if (kept.length > 0)
     return `The worktree on ${branch} has ignored files the repo’s own folder lacks or holds with different content (${listed(kept)}): move or remove them first.`;
@@ -378,7 +397,17 @@ export async function checkRemovable(
       ? undefined
       : { sha, merged: sha === tree.head || (await isAncestor(world, repoPath, sha, base.sha)) };
 
-  return { folder, head: tree.head, merged, base: base.name, inBase, copies, differing, remote };
+  return {
+    folder,
+    head: tree.head,
+    merged,
+    base: base.name,
+    inBase,
+    copies,
+    differing,
+    stale,
+    remote,
+  };
 }
 
 /** `deleteOnOrigin`'s outcomes when origin no longer has the copy: deleted by the push, or gone before it (T5-88). */
@@ -506,15 +535,30 @@ function localAt(path: string): string[] {
   return LOCAL_SETTINGS.startsWith(`${path}/`) ? [LOCAL_SETTINGS] : [];
 }
 
+/** How a local file in a worktree stands against the repo folder's (`compareLocal`). */
+type LocalState = 'absent' | 'same' | 'differs' | 'own';
+
+/** The most a local settings file is read for `grown`: Claude Code's are a few KiB. */
+const GROWN_MAX = 1024 * 1024;
+
+/** T5-140: whether the repo folder's `original` only grew from the worktree's `copy` (`grewFrom`), both small files. */
+async function grown(copy: string, original: string): Promise<boolean> {
+  try {
+    const [a, b] = await Promise.all([lstat(copy), lstat(original)]);
+    if (!a.isFile() || !b.isFile() || a.size > GROWN_MAX || b.size > GROWN_MAX) return false;
+    const [mine, theirs] = await Promise.all([readFile(copy, 'utf8'), readFile(original, 'utf8')]);
+    return grewFrom(mine, theirs);
+  } catch {
+    return false;
+  }
+}
+
 /**
  * T5-54: a local file in the worktree against the repo folder's: `absent` here, the `same` (as `sameIn` says),
  * `differs` (a regular file in both, other bytes: a copy changed here), or the worktree's `own` (the repo folder has
  * none, or another kind). Compared byte for byte; the bytes go nowhere else.
  */
-async function compareLocal(
-  copy: string,
-  original: string,
-): Promise<'absent' | 'same' | 'differs' | 'own'> {
+async function compareLocal(copy: string, original: string): Promise<LocalState> {
   if (!(await onDisk(copy))) return 'absent';
   if (await sameIn(copy, original)) return 'same';
   try {
