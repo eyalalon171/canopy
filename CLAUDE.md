@@ -274,8 +274,8 @@ file wins.
   added to `CanopyApi` in `src/shared/api.ts` and validated in main.
 - `pnpm dist` packages the app for this machine into `dist/` (ADR 0016); `pnpm e2e:packaged` runs the end-to-end
   tests against that build. **A release is the tag's run alone** (maintainer, 2026-12-13, sprint 4.4): a pushed
-  `v<version>` tag runs `.github/workflows/release.yml`, which checks, builds the Apple silicon, Intel and Linux
-  builds, drives each with `pnpm e2e:packaged` and makes a draft release; there is no dry run before it, and no CI e2e
+  `v<version>` tag runs `.github/workflows/release.yml`, which checks, builds for Apple silicon and Intel
+  (Linux left the release on 2026-12-18, T4-85), drives each with `pnpm e2e:packaged` and makes a draft release; there is no dry run before it, and no CI e2e
   run either. When the tag's run fails, no draft is made: fix it on `main`, then `git tag -f v<version>` on the fix
   and `git push -f origin v<version>`, which runs it again. A PR that changes packaging runs `pnpm dist` and
   `pnpm e2e:packaged` here, which covers the Apple silicon build. An

@@ -1,6 +1,6 @@
 name: Release
 
-# Builds Canopy for macOS (Apple silicon and Intel) and Linux (x64 AppImage), unsigned (ADR 0016), and drives each
+# Builds Canopy for macOS (Apple silicon and Intel), unsigned (ADR 0016), and drives each
 # build with the end-to-end tests and the fake claude before anything is uploaded.
 # A release is the tag's run alone (maintainer, 2026-12-13, sprint 4.4): a pushed v* tag (the maintainer's) checks,
 # builds, runs `pnpm e2e:packaged` once per OS and makes a draft GitHub Release with the files, which the maintainer
@@ -27,9 +27,6 @@ jobs:
           - os: macos-latest
             target: --mac
             files: dist/*.dmg
-          - os: ubuntu-latest
-            target: --linux
-            files: dist/*.AppImage
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -57,17 +54,10 @@ jobs:
           for app in dist/mac*/Canopy.app; do
             codesign --verify --deep --strict --verbose=2 "$app"
           done
-      # Ubuntu 24.04 stops unprivileged user namespaces, which Electron's sandbox needs; the runner allows them for the
-      # test, so the build is driven with its sandbox on, as users run it.
-      - name: Allow Electron's sandbox (Linux)
-        if: runner.os == 'Linux'
-        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-      # On Linux the window is shown, on xvfb's own screen: a window never shown there never paints, so a test waiting
-      # for animation frames would wait forever (sprint 4.1 Log). On macOS it stays hidden, as in CI.
+      # Linux's AppImage left the release on 2026-12-18 (maintainer, T4-85, #274; ADR 0016 amended): no one ran it, and
+      # its runner's flakes stopped v0.6.0's second run after the Mac build passed. Its build and xvfb steps are in git.
       - name: Drive the build with the end-to-end tests
-        run: ${{ runner.os == 'Linux' && 'xvfb-run -a ' || '' }}pnpm e2e:packaged
-        env:
-          CANOPY_E2E_SHOW: ${{ runner.os == 'Linux' && '1' || '' }}
+        run: pnpm e2e:packaged
       - name: Keep the end-to-end test's traces
         if: failure()
         uses: actions/upload-artifact@v7

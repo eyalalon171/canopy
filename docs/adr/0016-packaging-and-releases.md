@@ -42,7 +42,8 @@ Planning 4.1, and its trials, found:
 - **Targets**, named `Canopy-<version>-<arch>.<ext>`:
   - macOS: a `.dmg` for Apple silicon (`arm64`) and one for Intel (`x64`). No `.zip`, no block maps: there is no
     auto-update.
-  - Linux: an x64 AppImage (`x86_64`).
+  - Linux: an x64 AppImage (`x86_64`). *Amended 2026-12-18 (maintainer, T4-85): built no more by a release; see
+    Releases.*
   - Windows: none (brief, Deferred).
 - **Signing:** none, but every macOS build is **ad-hoc signed** (`identity: '-'`, no hardened runtime), so it opens
   once the user allows it. Developer ID signing and notarizing stay Deferred until outside users ask for them.
@@ -58,6 +59,11 @@ Planning 4.1, and its trials, found:
     `main`, and the tag is moved to it (`git tag -f`, `git push -f` of the tag), which runs it again. Before, the
     workflow was a dry run on any other start (on demand, and at first on a PR that changed packaging), and a dry run
     on `main` came before each tag: v0.5.0's suite ran three times on one commit.
+  - *Amended 2026-12-18 (maintainer, T4-85, #274):* **a release builds macOS only.** No one was known to run the Linux
+    AppImage, and its job's flakes on GitHub's Ubuntu runner (an app that hung on quit, a drag a step short) stopped
+    v0.6.0's second run after its Mac build had passed. `electron-builder.yml` keeps the AppImage target, so
+    `pnpm dist --linux` still builds one, and the Linux job comes back when someone asks for it. The local gate's Linux
+    `pnpm check` and CI's Ubuntu job are #274's other part, not decided here.
   - Only the upload job may write to the repository.
 - **Notices ship with the app** in `Resources/licenses/`:
   - Canopy's `LICENSE`;
