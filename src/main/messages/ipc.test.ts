@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { MESSAGE_CHANNELS, type MessageEntry } from '../../shared/api';
 import { loopNote } from './loop-guard';
-import { heldAnswerText, registerMessages, type HeldAnswer } from './ipc';
+import { heldAnswerText, queuedAnswerText, registerMessages, type HeldAnswer } from './ipc';
 import { MESSAGES_VERSION } from './store';
 
 const held = (id: string, extra: Partial<MessageEntry> = {}): MessageEntry => ({
@@ -46,8 +46,8 @@ describe('T7-44: the user’s answer on a held message', () => {
       leadsBatch: () => undefined,
       answered: (answer) => answers.push(answer),
     });
-    const call = (channel: string, id: unknown) =>
-      listeners.get(channel)?.({} as IpcMainInvokeEvent, id);
+    const call = (channel: string, ...args: unknown[]) =>
+      listeners.get(channel)?.({} as IpcMainInvokeEvent, ...args);
     return { messages, answers, call };
   }
 
@@ -84,5 +84,44 @@ describe('T7-44: the user’s answer on a held message', () => {
   it("clips a long message's first line", () => {
     const text = heldAnswerText(held('m', { text: 'x'.repeat(200) }), 'decline');
     expect(text).toContain(`"${'x'.repeat(79)}…"`);
+  });
+
+  it('T7-46: logs the choice among the messages queued for a reopened session, about it, with the counts', async () => {
+    const queued = (id: string) => held(id, { status: 'queued' });
+    const { answers, call, messages } = await setup([
+      queued('q1'),
+      queued('q2'),
+      queued('q3'),
+      held('h1'),
+      held('q4', {
+        status: 'queued',
+        to: { sessionId: 'other', name: 'site-1', repoPath: '/w/site' },
+      }),
+    ]);
+    expect(await call(MESSAGE_CHANNELS.answerQueued, 'worker', ['q2'])).toBe(true);
+    // None left for it: nothing taken, nothing logged.
+    expect(await call(MESSAGE_CHANNELS.answerQueued, 'worker', [])).toBe(false);
+    expect(await call(MESSAGE_CHANNELS.answerQueued, 'other', [])).toBe(true);
+    expect(answers).toEqual([
+      {
+        action: 'confirm',
+        sessionId: 'worker',
+        repoPath: '/w/app',
+        text: 'Messages that waited for app-T1-2, on reopening it: 1 message delivered, 2 messages declined',
+      },
+      {
+        action: 'decline',
+        sessionId: 'other',
+        repoPath: '/w/site',
+        text: 'Messages that waited for site-1, on reopening it: 1 message declined',
+      },
+    ]);
+    await messages.flush();
+  });
+
+  it('T7-46: words every count', () => {
+    expect(queuedAnswerText('Session 2', 3, 0)).toBe(
+      'Messages that waited for Session 2, on reopening it: 3 messages delivered',
+    );
   });
 });
