@@ -64,53 +64,30 @@ file wins.
   maintainer, 2026-12-07), which keeps their commits — written as logical commits per plan area — on `main`;
   **contributor PRs are squashed** into one commit.
   Either way the PR title becomes the commit title, so it follows the commit format. Rebase merging is off.
-- **In Canopy, a batch's merge order is Canopy's** (ADR 0023, sprint 5.7): its open sprint and task branches merge one
-  at a time, each clear once its gate passed on its head, what it waits on merged and `origin/main` in it. A branch that
-  must merge after another declares it with `merge_after` at `/canopy:sprint-start` or `/canopy:task start`; the close
-  steps report the gate with `gate`, read `batch` before asking for the merge, and run `git fetch origin` straight after
-  it, so Canopy tells the other branches. The maintainer still confirms each merge. **A lead's batch merges as a
-  train** (ADR 0024, sprint 5.18): the branches its `start_sessions` started, and its own `plan-<date>` branch last,
-  are merged by Canopy into one local commit of `origin/main` (`refs/canopy/train/main`), gated once by the lead, then
-  merged in that order with a fetch after each and no regate; Canopy then checks that `origin/main`'s tree is the
-  train's. A worker reports *ready* (`gate`, `kind: check`, on its pushed head) and brings `main` in only when Canopy
-  says its train conflicts. The steps are `/canopy:batch`.
-- **A branch is merged when its PR is** (`gh pr list --state merged --head <branch>`). `git branch --merged` sees
-  merge-commit merges but not squashed ones, so use it only when `gh` is unavailable, and say so.
-- **Reading state means reading every open branch**, not just the checkout: `/canopy:task list` and
-  `/canopy:sprint-resume` look at `main` plus each unmerged `sprint-*`, `task-*` and `plan-*` branch (`git show
-  <branch>:<path>`).
-- **Each sprint or task edits only its own roadmap rows**, so merge conflicts stay in the Changelog and shared tables.
-  **In a lead's batch only the lead edits the roadmap** (batch-flow brief, decision 10 amended 2026-12-12), on its
-  `plan-<date>` branch: workers send their rows and Changelog lines in their end message.
-- **Worktrees only when two Claude sessions work at the same time** (`/canopy:worktree`, for sprints and tasks, several
-  at once). One session switches branches instead.
+- **In Canopy, a batch's merge order is Canopy's** (ADR 0023, sprint 5.7), and **a lead's batch merges as a train**
+  (ADR 0024, sprint 5.18): one local commit of `origin/main` with each branch in order, the lead's `plan-<date>` last
+  (`refs/canopy/train/main`), gated once, then merged in that order with a fetch after each and no regate. The
+  maintainer still confirms the merge, but as a full-auto batch allows. The steps are `/canopy:batch`; reading every
+  open branch, *merged when its PR is*, each branch's own roadmap rows and the lead's alone in a batch are in the
+  plugin's `conventions.md` (sprint 5.28).
 - **Commits:** Claude commits — on any branch, `main` included — **when the maintainer asks**, and otherwise leaves
   changes uncommitted. `/canopy:commit-message` drafts the message. Prefixes are in `CONTRIBUTING.md`. End commit
   messages with the Co-Authored-By line the harness specifies. **A worker in a lead's batch commits with no ask**
   (maintainer, 2026-12-12, T5-47, sprint 5.23): the batch's start *Confirm* covers its commits (the batch-flow brief's
-  decision 7). In the second batch of 2026-12-12 its workers asked about 30 times, and 5.18's finished work waited 3 h
-  for an OK to commit.
+  decision 7).
 - **Push, open PRs and merge them only when the maintainer asks** (maintainer, 2026-12-04). Merge with the style above
   (`gh pr merge --merge` for a sprint or task PR, `--squash` for a contributor's), after CI is green. Never merge on your own,
   but through Canopy's `merge` as a full-auto batch's lead, which the user's choice of *Full-auto* at the batch's start
   allows (ADR 0024 amended, sprint 7.4).
   **A worker in a lead's batch pushes its own branch and opens its draft PR with no ask**, under the same *Confirm*
   (T5-47); merging, deleting a branch and removing a worktree still wait for the maintainer.
-- **Before asking to bring `main` in, trial-merge it** (maintainer, 2026-12-10, sprint 5.7 retro): `git merge-tree
-  --write-tree` of the work (uncommitted work as a throwaway commit object, from a temporary index) and `origin/main`
-  writes nothing and names every conflict, so the ask can say which files conflict and how each resolves. 5.7 brought
-  `main` in three times this way, each conflict a keep-both one it had named. **Fetch again right before the merge
-  itself** (maintainer, 2026-12-11, sprint 5.12 retro): when `origin/main` moved since the trial, trial it again;
-  the merge goes ahead only with the conflicts that were named, or keep-both ones reported straight after. 5.12's
-  approved merge took in #77 too, which landed between the trial and the merge, with two conflicts no one had named.
-  **For a train, Canopy's build is the trial** (sprint 5.18): it names each conflict before any gate, and the lead
-  fetches before the merges, which Canopy checks by the tree after the last.
-- **A change to what a shared type's fields mean greps every open branch for code that builds one** (maintainer,
-  2026-12-11, sprint 5.13 retro), and names what it finds in *Parallel work*: a merge-tree trial sees no conflict when
-  the type itself is unchanged. 5.13 made a plan item's `id` bare with a separate `key`; 5.14 built items from a keyed
-  id, and only reading its code at the merge found a keyed worktree typing nothing.
-- Switch branches only with a clean tree. Never stash, discard, reset or force-push the maintainer's work without
-  asking.
+- **Before asking to bring `main` in, trial-merge it, and fetch again right before the merge** (maintainer,
+  2026-12-10 and 2026-12-11, sprints 5.7 and 5.12; `/canopy:sprint-close`, step 2): 5.12's approved merge took in #77
+  too, which landed between the trial and the merge, with two conflicts no one had named. **For a train, Canopy's
+  build is the trial** (sprint 5.18). **A change to what a shared type's fields mean greps every open branch** for
+  code that builds one (sprint 5.13; conventions): 5.14 built items from a keyed id that 5.13 had made bare.
+- Never stash, discard, reset or force-push the maintainer's work without asking (conventions, *Rules every skill
+  keeps*).
 
 ## Product rules (from the brief — changing one needs an ADR or a brief amendment)
 
@@ -219,9 +196,8 @@ file wins.
 
 - Node (see `.nvmrc`) and pnpm (pinned in `package.json` → `packageManager`).
 - `pnpm check` = typecheck + lint + format check + tests; CI runs the same. Run it before saying work is done, and
-  report failures with their output. **Read a check's exit code, not only its trimmed output** (maintainer,
-  2026-12-09, sprint 5.4 retro): `pnpm lint | tail` exits with `tail`'s 0, and 5.4's first e2e commit carried a lint
-  error that way. End with `; echo $?`, or write the output to a file and read its end.
+  report failures with their output. **Read a check's exit code, not only its trimmed output** (sprint 5.4
+  retro; conventions): `pnpm lint | tail` exits with `tail`'s 0.
 - **`pnpm ci:local` before a CI run on GitHub** (maintainer, 2026-12-04, sprint 1.4): it runs CI's steps (`pnpm check
   && pnpm e2e`), and the end-to-end test uses CI's kind of scrollbars, so a local pass means CI should pass. Not before
   `pnpm ci:report`, which runs the same itself (maintainer, 2026-12-12, T5-27): T5-27's close ran the whole e2e suite
@@ -245,13 +221,10 @@ file wins.
   `scripts/` changed since the last tree both statuses passed on (or since `origin/main` for a train, or a branch never
   gated), `pnpm ci:report` runs `pnpm check` alone on the Mac, about a minute, and posts both statuses, saying so;
   `--full` runs everything. So a push after the green run, the close included, gets `pnpm ci:report` again, and the
-  merge's push to `main` finds its tree. (`pnpm ci` is pnpm's own clean install, not this.) **Before waiting on a PR's
-  runs, check that it merges cleanly** (`gh pr view <n> --json mergeable`; maintainer, 2026-12-06, sprint 4.1 retro): a
-  PR with a conflict starts no `pull_request` workflow, and nothing says so. **In a lead's batch the gate is the
-  train's** (sprint 5.18): the lead runs `pnpm ci:report --train` once on the train's commit, which posts to every
-  branch's pushed head; a worker runs the typecheck, lint, a format check and `vitest related` on its changed files,
-  and its boundary's e2e specs, never the whole `pnpm check`, `ci:report` or `ci:local` (`docs/workflow.md` →
-  *batch*; maintainer, 2026-12-14). A branch outside a batch keeps its own gate.
+  merge's push to `main` finds its tree. (`pnpm ci` is pnpm's own clean install, not this.) **In a lead's batch the gate is
+  the train's** (sprint 5.18): `pnpm ci:report --train` once on the train's commit; a worker runs only its changed
+  files' checks and its boundary's e2e specs (`docs/workflow.md` → *batch*). A branch outside a batch keeps its own
+  gate.
 - Tests: Vitest, next to the code (`*.test.ts`). `pnpm e2e` drives the built window with Playwright and a fake `claude`
   (`e2e/`), in the gate and the release's tag run. **No retries** (maintainer, 2026-12-13, sprint 4.4):
   `playwright.config.ts` keeps `retries: 0`, and a test that fails while the code is right is a flake, not bad luck: it
@@ -307,48 +280,22 @@ file wins.
 
 ## Working together
 
-- **Propose, then act.** For multi-step work, state the plan and wait for a go-ahead. Edits inside the repo are fine
-  once the work is approved. A worker in a lead's batch has that go-ahead from the batch's start, whose one ask the
-  maintainer confirmed with every scope and boundary in it (sprint 5.18); it still asks when its task outgrows its row.
-- **Questions with a small set of answers go through `AskUserQuestion`**, recommended option first.
-- **Spike before deciding** when an answer is easier to react to than to describe (UI layout, a status signal's
-  behaviour): a throwaway prototype in the scratchpad, never merged. **A UI spike is a static HTML page** with a
-  switcher for each choice, rendered to screenshots with Playwright's Chromium (maintainer, 2026-12-06, sprint 2.6
-  retro): 2.6's four choices were settled in one question that way. **The page goes to the maintainer as a private
-  artifact** when the session has the artifacts tools (maintainer, 2026-12-17), unless they ask otherwise or the spike
-  needs the machine; the screenshots are Claude's own look before handing it over. The batch of 2026-12-17's two Fly
-  spikes were first handed over as local files, and the maintainer stopped the question to ask for artifacts. **A look question offers three or four variants from
-  the start** (maintainer, 2026-12-09, sprint 2.12 retro): 2.12's badge was first asked between two, and a second round
-  of four was needed. **When the repo's Playwright wants a Chromium that isn't cached, the spike points `executablePath`
-  at a cached one** rather than downloading (maintainer, 2026-12-06, sprint 2.8 retro). **A Playwright script that looks
-  at the built app runs from `.look/` in the checkout** (gitignored; maintainer, 2026-12-07, sprint 2.10 retro), and is
-  deleted after: Node finds `@playwright/test` and `e2e/app.ts` only from inside the repo, so a script in the scratchpad
-  fails to import them.
-- **Read the reference before building on an external tool's behaviour** (maintainer, 2026-12-04, sprint 0.2
-  retro). The hooks reference showed the permission notification arrives ~6 s late — enough to fail E1 had it been
-  the signal.
-- **Trial before any full run that spends tokens or time** (same retro): the smallest version first. Two one-round
-  trials in sprint 0.2 found the trust-prompt default, auto mode and the registry fallback cheaply. **Before a new
-  trial, read the saved runs** (maintainer, 2026-12-06, sprint 2.8 retro): a `pnpm e1 checks` run keeps every
-  scenario's hooks, registry reads and status lines, so a question about them may already be answered with no
-  tokens. 2.8's cost trial was read from that morning's run. **A trial never writes what every session reads**
-  (maintainer, 2026-12-08, sprint 2.13 retro): before a trial's call, check whether it saves anything to
-  `~/.claude.json` or a settings file, and pin the one session instead (a flag, an env variable); list
-  `~/.claude.json`'s keys before and after. 2.13's `select_browser` saved its choice there, and the maintainer's own
-  new sessions would have driven a throwaway Chrome. **A trial uses the exact form being shipped** (maintainer,
-  2026-12-08, sprint 5.3 retro): a skill, not a command standing in for it; the same flag, not a config that does
-  the same. 5.3's opening trial tested a plugin's old-style commands and wrongly concluded a bare name never reaches
-  a plugin's skill; its own e1 check caught it. **A trial posts only to an inbox it started** (maintainer, 2026-12-09,
-  sprint 5.6 retro): a session's inbox is named by the path its own session reported, never picked by listing
-  `/tmp/cc-socks/`, where the maintainer's own sessions listen. 5.6 picked the newest socket there to check the fake's
-  inbox; it was the fake's, but a real session would have started a turn on the probe.
-- **Trial while planning when the plan's choices rest on an external tool's behaviour** (maintainer, 2026-12-05,
-  sprint 1.5 retro): run it before asking the maintainer to choose. In 1.5 a choice was asked on the belief that
-  `claude --resume` only works in the original folder; the trial at the sprint's start showed otherwise, and the
-  question had to be asked again. **A value passed as a CLI's positional argument is trialled behind a flag of several
-  values and as a word that names one of the CLI's own commands** (maintainer, 2026-12-12, sprint 5.21 retro): 5.21's
-  planned prompt "after the extra arguments" was read as a folder behind `--add-dir`, and `claude -- doctor` still ran
-  `claude doctor`.
+- **Propose, then act; small choices through `AskUserQuestion`**, recommended option first (conventions, *Rules
+  every skill keeps*). A worker in a lead's batch has its go-ahead from the batch's start (sprint 5.18); it still asks
+  when its task outgrows its row.
+- **Spikes and trials follow `/canopy:sprint-start`, step 6** (sprint 5.28): read the reference first, trial the
+  smallest version in the exact form shipped, never write what every session reads, and offer three or four variants
+  of a look, as a static page with a switcher published as a private artifact (maintainer, 2026-12-17). This repo's
+  own: **when the repo's Playwright wants a Chromium that isn't cached, the spike points `executablePath` at a cached
+  one** rather than downloading (sprint 2.8 retro); **a Playwright script that looks at the built app runs from
+  `.look/` in the checkout** (gitignored; sprint 2.10 retro), and is deleted after, as Node finds `@playwright/test`
+  and `e2e/app.ts` only from inside the repo. **Before a new trial, read the saved runs**: a `pnpm e1 checks` run
+  keeps every scenario's hooks, registry reads and status lines (sprint 2.8 retro). **A trial lists `~/.claude.json`'s
+  keys before and after** (sprint 2.13 retro: `select_browser` saved its choice there). **A trial posts only to an
+  inbox it started** (sprint 5.6 retro): named by the path its own session reported, never picked by listing
+  `/tmp/cc-socks/`, where the maintainer's own sessions listen. **A value passed as a CLI's positional argument is
+  trialled behind a flag of several values and as a word that names one of the CLI's own commands** (maintainer,
+  2026-12-12, sprint 5.21 retro): `claude -- doctor` still ran `claude doctor`.
 - **Driving the app, stub native dialogs first** (maintainer, 2026-12-04, sprint 1.1 retro): when Claude clicks
   through Canopy's window, it checks that each native dialog (folder picker, message boxes) is stubbed before the
   click — an unstubbed one opens on the maintainer's screen.
@@ -356,36 +303,25 @@ file wins.
   5.11 retro): a link or a menu calls the same steps, mount included, not only the flag that shows it. 5.11's `show`
   link to *Plans* set `plansOpen` and did nothing until *Plans* had been opened once by its button; the e2e run
   caught it.
-- **A manual check is prepared, walked, then verified** (maintainer, 2026-12-11, T5-21 and T5-22). Claude first sets
-  up everything it needs: a throwaway repo under `canopy-e1/` with its plan and files, and the build or the `pnpm dev`
-  command to run it in. It gives numbered steps, each saying what to type or click and what should happen. **The steps name every
-  setting the check needs** (maintainer, 2026-12-12, T5-40), in Canopy (a repo's plan, *Workflow plugin*, *Issues*,
-  setup script, found worktrees; app settings) and in Claude Code, at the step that needs it: one the maintainer sets
-  says where and to what, and one Claude wrote into the check's data folder says what to look for once it opens. The
-  prompts on the way (a new folder's trust, Claude's permission prompts) are named too. **The steps go on a walk
-  page** (maintainer, 2026-12-13, T4-27): when the session has the artifacts tools, Claude publishes them as a private
-  artifact, each step with *Pass*, *Fail*, *Skip*, a note and screenshots, kept in the page's own database, and the
-  maintainer's notes last. It is made from the last walk's page with only its steps and setup changed, and Claude
-  reads the results there (the screenshots too) rather than from the chat. The page stays out of the repo. **A walk page shared to another account gives it *Editor*** (maintainer, 2026-12-14, T4-34): a Viewer's marks are never saved, and T4-34's first steps were lost that way. **Its steps name what the window shows**: the full sidebar's own buttons (*Stop*, *Reopen*), not a menu only the compact sidebar has, and a step that wants a *turn ended* card selects another session first, since a turn that ends on screen is seen. **It names sessions as Canopy numbers them, per repo** (maintainer, 2026-12-15, T4-40): each repo's first session is *Session 1*, so T4-40's *Session 2* in a second repo and *Session 3* back in the first were that repo's *Session 1* and *Session 2*. **A step that has a session run something is trialled in a real session before the page goes out, and a step that needs a card already waiting says so and how to get it back** (maintainer, 2026-12-15, T4-42): its step 17 took four tries, as Claude refused a bare `sleep 60`, then a `ping` that only waited, and a message's turn makes no card of its own. **A step never needs close timing from the maintainer, and the walk's repos differ from their first letter** (maintainer, 2026-12-16, T4-47): a step that acts within seconds of a turn's end, such as clicking away before a one-word reply lands, is run by Claude in the hidden built app and marked so on the page. T4-47's steps 7, 13, 19, 20, 27 and 28 each needed a click within a second, and *b30* beside *b30s* had the maintainer untick the wrong repo. **A step
-  that changes what later steps rely on (a batch's end, a new lead) comes last in its part**, and **a step's result is
-  read only from what it left behind after it ran** (maintainer, 2026-12-13, the fourth batch's retro): T4-27's walk
-  asked for a second batch once the first was done, which left a stray lead and the maintainer asking where the walk
-  stood, and it reported a trust click that did nothing from a step marked before the click. The
-  maintainer runs them and says when they're done. Claude then checks each step against what it left behind (the
-  repos' git state, Canopy's session API, its `messages.json` log, a session's transcript) and reports pass or fail
-  per step, with what it read. The maintainer's own notes come last. T5-22's merge step first never ran, because its
-  steps left out a commit, and only the log showed it. **Claude reads every session's transcript, the prompts and
-  the answers, when it checks or debugs Canopy** (maintainer, 2026-12-13, T4-21): the session ids are in the data
-  folder's `sessions.json`, and each transcript is `~/.claude/projects/<its folder, each / and . as ->/<id>.jsonl`.
-  It shows what each session was sent (a first command, Canopy's notices, another session's messages), what it
-  answered and ran, and any question still waiting for the maintainer, which neither git nor `messages.json` holds.
-  `pnpm transcript <data folder>` prints all of that for each session (T5-74; `--session`, `--last <n>`, `--full`).
-  Read-only, and never quoted into a commit: transcripts carry local paths and private text. (Canopy itself still
-  reads only what an ADR names; this is Claude checking it.) T4-21's walk first reported a stuck batch to the
-  maintainer as a choice for them to make, while the lead's transcript showed it had already asked them. **In a batch, the manual checks wait until the whole batch is on
-  `main`** (maintainer, 2026-12-11): they run together in one build of `main`, before the next batch starts if that
-  batch builds on what they check. A failure becomes a task. **They are one row per batch** (sprint 5.18), written by
-  the lead at the batch's start and listing each item's check, in place of a deferred-check row per close.
+- **A manual check is prepared, walked, then verified** as `/canopy:sprint-close`, step 5 says (maintainer,
+  2026-12-11 to 2026-12-16; generic since sprint 5.28): settings and prompts named at their step, a walk page with
+  *Pass*, *Fail* and *Skip* when the session has the artifacts tools (shared as *Editor*), no close timing, a step that
+  changes later ones last, and each result read from what it left behind. This repo's own: **its throwaway repo is
+  under `canopy-e1/`**, with its plan and files, run in a build or the `pnpm dev` command, and **the walk's repos
+  differ from their first letter** (T4-47: *b30* beside *b30s*). **The settings it names are Canopy's** (a repo's
+  plan, *Workflow plugin*, *Issues*, setup script, found worktrees; app settings) and Claude Code's (T5-40). **The walk
+  page is made from the last walk's page** with only its steps and setup changed (T4-27). **Its steps name what the
+  window shows** (the full sidebar's own buttons, *Stop* and *Reopen*; a step that wants a *turn ended* card selects
+  another session first) **and sessions as Canopy numbers them, per repo** (T4-40: each repo's first is *Session 1*).
+  **A step that has a session run something is trialled in a real session first** (T4-42: Claude refused a bare
+  `sleep 60`). A close-timing step is run by Claude in the hidden built app. Each step is checked against the repos'
+  git state, Canopy's session API, its `messages.json` log and **every session's transcript** (T4-21): the ids are in
+  the data folder's `sessions.json`, each transcript is `~/.claude/projects/<its folder, each / and . as
+  ->/<id>.jsonl`, and `pnpm transcript <data folder>` prints them (T5-74; `--session`, `--last <n>`, `--full`).
+  Read-only, and never quoted into a commit: transcripts carry local paths and private text. (Canopy itself still reads
+  only what an ADR names; this is Claude checking it.) **In a batch, the manual checks are one row and wait until the
+  whole batch is on `main`** (`/canopy:batch`, step 1), run in one build of it before the next batch starts if that
+  batch builds on what they check. A failure becomes a task.
 - **Look at a UI change in the built app before handing it over** (maintainer, 2026-12-04, sprint 1.4 retro): drive
   it with the e2e fake `claude` and stubbed dialogs, take screenshots and check them, then ask the maintainer to test.
   **Switch to another session and back while looking** (maintainer, 2026-12-05, sprint 2.2 retro): that is how 2.2's
@@ -433,6 +369,5 @@ file wins.
   5.5's `/task start` was checked in a throwaway repo carrying the branch's commands. **In a batch, only the checks
   that need the sprint open and the branch's skills run before the merge**; one that needs the built app goes in the
   batch's manual-check row (`docs/workflow.md` → *batch*, T5-49).
-- Dates are absolute (`YYYY-MM-DD`).
 - When the maintainer corrects a repeated kind of mistake, propose a fix to this file, `docs/workflow.md` or a
   skill rather than just noting it.
