@@ -7,13 +7,22 @@
  * (`e2e/fake-agent/inbox.ts`). The built app, its own app data and the fake `claude`.
  */
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { expect, test } from '@playwright/test';
 
-import { clickSoon, expectCardLabel, launchCanopy, soon, typeLine, windowFrom } from './app';
+import { clickSoon, expectCardLabel, launchCanopy, poll, soon, typeLine, windowFrom } from './app';
 
 let workLink = '';
 let work = '';
@@ -49,6 +58,20 @@ function repoEntry(path: string, name: string, worktrees: 'ask' | 'always' | 'ne
     collapsedGroups: [],
     plan: { kind: 'none' },
   };
+}
+
+/** T7-46, T7-51: the Window rows *Activity* wrote in a data folder, as [action, text], oldest first. */
+function windowLines(data: string): string[][] {
+  const dir = join(data, 'activity');
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir)
+    .filter((name) => name.endsWith('.jsonl'))
+    .sort()
+    .flatMap((name) => readFileSync(join(dir, name), 'utf8').split('\n'))
+    .filter((line) => line.trim() !== '')
+    .map((line) => JSON.parse(line) as Record<string, unknown>)
+    .filter((row) => row['kind'] === 'window')
+    .map((row) => [String(row['action']), String(row['text'])]);
 }
 
 test.beforeAll(() => {
@@ -256,6 +279,19 @@ test('messages: one repo delivered, another held for Deliver, a closed session a
     'queued-second',
   );
   await page.getByRole('tab', { name: /Claude/ }).click();
+  // T7-46, T7-51: the Stop, the reopening and the choice among the queued messages are each a Window row.
+  await poll(() =>
+    windowLines(data).filter(([, text]) =>
+      /the user's Stop|Session reopened|waited for/.test(text ?? ''),
+    ),
+  ).toEqual([
+    ['ended', "Session ended: the user's Stop"],
+    ['started', 'Session reopened'],
+    [
+      'confirm',
+      'Messages that waited for Session 2, on reopening it: 1 message delivered, 1 message declined',
+    ],
+  ]);
 
   // A message never labels its receiver: a session with no prompt yet, sent to by its id, keeps its number.
   await type(freshKey, 'api sessions');
