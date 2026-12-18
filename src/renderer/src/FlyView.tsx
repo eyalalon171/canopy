@@ -54,7 +54,8 @@ import { ContextBar, PullRequestBadge } from './session-badges';
 import { WaitingPanel, type WaitingAnswers } from './WaitingPanel';
 import { FlyAnswer } from './FlyAnswer'; // 7.2
 import { ClaudeCardBody, TRAIN_WORD } from './FlyParts'; // 7.8
-import { FlyHud } from './FlyHud'; // 7.8
+import { FlyHud, ScrollKey } from './FlyHud'; // 7.8; T7-58
+import { FLY_KEY } from './fly-key-label'; // T7-59
 import type { MessageMap } from './messages-view'; // T7-27
 import { Overview, overviewColumns } from './FlyOverview'; // 7.8
 import { arrowOf, hudStep, moveFocus, plainBoxes, scrollOf, scrollStep } from './fly-focus'; // 7.8; T7-34; T7-36
@@ -204,6 +205,55 @@ function Key({ k }: { readonly k: string }) {
     <kbd className="fly-key" aria-hidden="true">
       {k}
     </kbd>
+  );
+}
+
+/** A key in a view's strip (T7-58), read with its words, where `Key` before a button's text is hidden from them. */
+function Cap({ k, title }: { readonly k: string; readonly title?: string }) {
+  return (
+    <kbd className="fly-key" {...(title === undefined ? {} : { title })}>
+      {k}
+    </kbd>
+  );
+}
+
+/**
+ * T7-58: the inbox's and the overview's keys, in a strip at their foot as the HUD has its own; T7-59's key last, which
+ * goes back to the session as Esc does. `c` only while Canopy's session runs, as its button is enabled.
+ */
+function ViewKeys({ overview, canopy }: { readonly overview: boolean; readonly canopy: boolean }) {
+  return (
+    <footer className="fly-keys fly-view-keys" aria-label="Keys">
+      {overview ? (
+        <span>
+          <Cap k="←" />
+          <Cap k="→" />
+          <Cap k="↑" />
+          <Cap k="↓" /> session · <ScrollKey up />
+          <ScrollKey /> scroll · <Cap k="Enter" /> its HUD · <Cap k="o" /> open · <Cap k="i" />{' '}
+          inbox ·{' '}
+          {canopy && (
+            <>
+              <Cap k="c" /> Canopy’s session ·{' '}
+            </>
+          )}
+          <Cap k="Esc" /> or <Cap k={FLY_KEY} title="Window → Fly" /> back to the session
+        </span>
+      ) : (
+        <span>
+          <Cap k="j" />
+          <Cap k="k" /> or <Cap k="↑" />
+          <Cap k="↓" /> select · <Cap k="Enter" /> its HUD · <Cap k="o" /> open · <Cap k="v" />{' '}
+          overview ·{' '}
+          {canopy && (
+            <>
+              <Cap k="c" /> Canopy’s session ·{' '}
+            </>
+          )}
+          <Cap k="Esc" /> or <Cap k={FLY_KEY} title="Window → Fly" /> back to the session
+        </span>
+      )}
+    </footer>
   );
 }
 
@@ -1027,6 +1077,7 @@ export function FlyView({
             marksOf={marksOf}
             spendMarks={spendMarks}
             onOpenSetup={onOpenSetup}
+            canopyKey={canopy?.id !== undefined} // T7-58
           />
         ) : overview ? (
           <>
@@ -1212,6 +1263,7 @@ export function FlyView({
           </aside>
         )}
       </div>
+      {hud === undefined && <ViewKeys overview={overview} canopy={canopy?.id !== undefined} />}
       <footer className="fly-ticker" aria-label="Ticker">
         <ol className="fly-lines">
           {ticker.length === 0 && <li className="fly-note">Nothing new.</li>}

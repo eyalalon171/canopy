@@ -98,6 +98,8 @@ import { listenForHooks, type HookListener } from './hook-listener';
 import { SessionApi, sessionName, worktreeSessionName } from './api/session-api';
 import { freeName, takenNames } from './api/directory';
 import { menuTemplate } from './menu';
+import { isFlyKey } from '../shared/fly-key'; // T7-59
+import type { MenuCommand } from '../shared/api'; // T7-59
 import { currentBranch } from './git';
 import { checkReopen, savedForWindow } from './reopen';
 import { isFoundWorktrees, isWorktreeChoice, RepoStore } from './repo-store';
@@ -2126,6 +2128,7 @@ async function main(): Promise<void> {
   );
   window = createWindow();
   registerLeaveKey(window); // T7-28
+  registerFlyKey(window); // T7-59
   window.on('close', (event) => {
     if (quitting) return;
     event.preventDefault();
@@ -2905,6 +2908,19 @@ function registerLeaveKey(win: BrowserWindow): void {
     if (!isLeaveKey(input)) return;
     event.preventDefault();
     send(LEAVE_KEY_CHANNELS.pressed);
+  });
+}
+
+// T7-59: ⌘⇧F (Ctrl+Shift+F on Linux), *Window* → *Fly*'s key, caught here as ⌘. is, before the page, xterm or the menu
+// sees it, so a focused terminal never takes it and the menu's own accelerator never fires it twice. The window opens
+// Fly, or goes back from it to the session, as the item's click does.
+
+function registerFlyKey(win: BrowserWindow): void {
+  const mac = process.platform === 'darwin';
+  win.webContents.on('before-input-event', (event, input) => {
+    if (!isFlyKey(input, mac)) return;
+    event.preventDefault();
+    send(CHANNELS.menu, { kind: 'fly' } satisfies MenuCommand);
   });
 }
 

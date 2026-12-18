@@ -25,6 +25,7 @@ import type { RepoBatch } from '../../shared/batch';
 import { FLY_PROMPT_MAX, oneLine, type FlyCard, type FlyTurnStart } from '../../shared/fly';
 import type { RepoPlan } from '../../shared/plan';
 import { FlyAnswer } from './FlyAnswer';
+import { FLY_KEY } from './fly-key-label'; // T7-59
 import { turnStarter } from './activity-view';
 import {
   cardOf,
@@ -331,6 +332,8 @@ interface Props {
   readonly spendMarks: ReadonlyMap<string, Spend>;
   /** T7-41: the setup pill's click, to the session's *Setup* tab. */
   readonly onOpenSetup: (sessionId: string) => void;
+  /** T7-58: whether the strip names `c`, while Canopy's session runs. */
+  readonly canopyKey?: boolean;
 }
 
 /** How many of a ring tile's marks show as pills, before `+N` (T7-41). */
@@ -355,6 +358,7 @@ export function FlyHud({
   marksOf,
   spendMarks,
   onOpenSetup,
+  canopyKey = false,
 }: Props) {
   const session = order.find((s) => s.key === centre);
   const ring = ringOf(
@@ -702,7 +706,18 @@ export function FlyHud({
             <kbd className="fly-key">↓</kbd> repo · <kbd className="fly-key">t</kbd> its terminal ·{' '}
             <ScrollKey up />
             <ScrollKey /> scroll · <kbd className="fly-key">o</kbd> open ·{' '}
-            <kbd className="fly-key">Esc</kbd> back
+            {/* T7-58: the views' keys, as their buttons name them; T7-59's key, which leaves Fly from here too. */}
+            <kbd className="fly-key">i</kbd> inbox · <kbd className="fly-key">v</kbd> overview ·{' '}
+            {canopyKey && (
+              <>
+                <kbd className="fly-key">c</kbd> Canopy’s session ·{' '}
+              </>
+            )}
+            <kbd className="fly-key">Esc</kbd> back ·{' '}
+            <kbd className="fly-key" title="Window → Fly">
+              {FLY_KEY}
+            </kbd>{' '}
+            to the session
           </span>
         )}
       </footer>
