@@ -29,11 +29,17 @@ export interface MessageDeps {
   readonly deliver: (sessionId: string, inbox: string, message: AgentMessage) => Promise<void>;
   /** T5-131: a repo's lead and its batch's sessions, for the loop guard. */
   readonly leadsBatch: MessageWorld['leadsBatch'];
-  /** T7-44: the user's *Deliver* or *Decline* on a held message, for *Activity*'s Window rows. */
+  /**
+   * T7-44: the user's *Deliver* or *Decline* on a held message, for *Activity*'s Window rows; T7-46: and their choice
+   * among the messages queued for a session they reopened.
+   */
   readonly answered?: (answer: HeldAnswer) => void;
 }
 
-/** T7-44: the user's answer on a held message, for *Activity*: as an ask's, about its sender. */
+/**
+ * T7-44: the user's answer on a held message, for *Activity*: as an ask's, about its sender. T7-46: on the messages
+ * queued for a reopened session, about that session.
+ */
 export interface HeldAnswer {
   readonly action: 'confirm' | 'decline';
   readonly sessionId: string;
@@ -52,6 +58,19 @@ export function heldAnswerText(entry: MessageEntry, action: 'confirm' | 'decline
   const why = entry.note ?? 'held from another repo';
   const words = clip(firstLine(entry.text), HELD_SNIPPET);
   return `${action === 'confirm' ? 'Deliver' : 'Decline'}: ${entry.from.name}'s message to ${entry.to.name} (${why}): "${words}"`;
+}
+
+/**
+ * T7-46: *Activity*'s line for the user's choice among the messages queued for a session they reopened: the session,
+ * and how many were delivered and declined.
+ */
+export function queuedAnswerText(name: string, delivered: number, declined: number): string {
+  const count = (n: number) => (n === 1 ? '1 message' : `${String(n)} messages`);
+  const parts = [
+    ...(delivered > 0 ? [`${count(delivered)} delivered`] : []),
+    ...(declined > 0 ? [`${count(declined)} declined`] : []),
+  ];
+  return `Messages that waited for ${name}, on reopening it: ${parts.join(', ')}`;
 }
 
 export interface Messages {
@@ -129,7 +148,24 @@ export async function registerMessages(deps: MessageDeps): Promise<Messages> {
       if (!deps.fromOurWindow(event) || typeof sessionId !== 'string' || !isStringList(deliver)) {
         return false;
       }
-      return center.answerQueued(sessionId, deliver);
+      // T7-46: a Window row about the reopened session, from the entries as they waited; logged at the click, as a
+      // held message's *Deliver* is, before their delivery is tried.
+      const queued = center
+        .log()
+        .filter((e) => e.status === 'queued' && e.to.sessionId === sessionId);
+      const done = center.answerQueued(sessionId, deliver);
+      const first = queued[0];
+      if (first !== undefined) {
+        const chosen = new Set(deliver);
+        const delivered = queued.filter((e) => chosen.has(e.id)).length;
+        deps.answered?.({
+          action: delivered > 0 ? 'confirm' : 'decline',
+          sessionId,
+          repoPath: first.to.repoPath,
+          text: queuedAnswerText(first.to.name, delivered, queued.length - delivered),
+        });
+      }
+      return done;
     },
   );
 
