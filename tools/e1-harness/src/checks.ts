@@ -111,6 +111,8 @@ export const SCENARIOS = [
   'fly-approve',
   // T7-21: the tool a turn runs now, from its `PreToolUse` and `PostToolUse`: in a row, at once, in a subagent. Three turns.
   'running-tool',
+  // T5-143 (T5-67): a first command typed in pieces after a failed or skipped setup, read from the input box. No tokens.
+  'prompt-typed',
 ] as const;
 export type Scenario = (typeof SCENARIOS)[number];
 
@@ -2543,7 +2545,51 @@ export const CHECKS: readonly Check[] = [
     why: "Fly shows the tool a turn runs now from its `PreToolUse` to its `PostToolUse`, paired by `tool_use_id`: a Bash command, a path, calls at once and a subagent's.",
     score: (rec) => scoreRunningTool(rec),
   },
+  // T5-143 (T5-67): a first command typed, not sent, when its setup script failed or was skipped (sprint 5.21, P3).
+  {
+    name: 'prompt-typed',
+    scenario: 'prompt-typed',
+    source: 'T5-143, T5-67, sprint 5.21 (P3), sprint 5.17 (P1)',
+    why: "When a worktree's setup script fails or is skipped, an ask's first command is typed into Claude's input for the user to send: typed in 128-character pieces, an 8 KiB prompt must show whole as the user's own text, never as a paste, and nothing may submit it.",
+    score: scorePromptTyped,
+  },
 ];
+
+/**
+ * `prompt-typed` (T5-143): the typed form shows whole, as text, unsent. The same prompt in one write must still be
+ * taken as a paste, or the typed form's pass shows nothing about pieces: a WARN to read, as the measured race wasn't
+ * met.
+ */
+function scorePromptTyped(rec: ScenarioRecording): Assertion[] {
+  const pasted = str(rec, 'atOnce.pasted');
+  return [
+    ok(
+      'typed: the 8 KiB prompt typed in pieces is not taken as a paste',
+      str(rec, 'typed.pasted') === 'no',
+      str(rec, 'typed.pasted') === 'no'
+        ? 'no paste chip'
+        : 'a `[Pasted text` chip in the input box',
+    ),
+    ok(
+      'typed: the whole prompt shows in the input box, head to tail',
+      str(rec, 'typed.shown') === 'whole',
+      str(rec, 'typed.shown'),
+    ),
+    ok(
+      'typed and at once: nothing submits the prompt (no Enter, no tokens)',
+      num(rec, 'typed.prompts') === 0 && num(rec, 'atOnce.prompts') === 0,
+      `${String(num(rec, 'typed.prompts'))} and ${String(num(rec, 'atOnce.prompts'))} UserPromptSubmit`,
+    ),
+    {
+      what: 'at once: the same prompt in one write is taken as a paste, so pieces are what keep it text',
+      verdict: pasted === 'yes' ? 'PASS' : 'WARN',
+      measured:
+        pasted === 'yes'
+          ? 'a `[Pasted text` chip in the input box'
+          : `no paste chip (${str(rec, 'atOnce.shown')}): one write no longer pastes, so the typed form's pass shows nothing about pieces`,
+    },
+  ];
+}
 
 /**
  * One `fly-approve` launch (T7-26): the mode the plan's approval left, from the `PostToolUse` of `ExitPlanMode` and the

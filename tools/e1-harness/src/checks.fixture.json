@@ -8316,5 +8316,19 @@
         }
       }
     ]
+  },
+  "prompt-typed": {
+    "source": "2026-12-18T05-38-44.505Z-checks",
+    "marks": [
+      { "scenario": "prompt-typed", "key": "typed.pasted", "value": "no" },
+      { "scenario": "prompt-typed", "key": "typed.shown", "value": "whole" },
+      { "scenario": "prompt-typed", "key": "typed.prompts", "value": 0 },
+      { "scenario": "prompt-typed", "key": "atOnce.pasted", "value": "yes" },
+      { "scenario": "prompt-typed", "key": "atOnce.shown", "value": "no head; tail not shown" },
+      { "scenario": "prompt-typed", "key": "atOnce.prompts", "value": 0 }
+    ],
+    "events": [],
+    "registry": [],
+    "statuses": []
   }
 }
