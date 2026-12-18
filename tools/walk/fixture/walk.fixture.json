@@ -1,0 +1,176 @@
+{
+  "_comment": "Sprint 4.5, P3: cut from a real walk's data folder (T4-69's, 2026-12-18), keeping only the fields `pnpm walk watch` reads. batch.json's empty file is the trial folder's; its branch entry follows `KeptBranch` (src/main/batch/store.ts).",
+  "activity": [
+    {
+      "version": 1
+    },
+    {
+      "kind": "call",
+      "id": "ba08f88e-e585-4bc7-ab42-fe235a35ca45",
+      "at": 1797586165737,
+      "sessionName": "Session 2",
+      "tool": "message",
+      "args": {
+        "to": "Session 1",
+        "text": "Run touch from-two.txt with Bash, then answer done."
+      },
+      "outcome": "ok"
+    },
+    {
+      "kind": "turn",
+      "id": "918011b8-0028-4408-814e-a06a9f71565d",
+      "at": 1797586165769,
+      "sessionName": "Session 1",
+      "ending": "done",
+      "from": "message",
+      "sender": "Session-2",
+      "prompt": "Message from @Session-2: Run touch from-two.txt with Bash, then answer done.",
+      "reply": "Session 2 asked through Canopy for an empty `from-two.txt`, so I created one in the repo root and sent \"done\" back to Session 2.",
+      "tools": [
+        {
+          "name": "Bash",
+          "count": 1
+        },
+        {
+          "name": "ToolSearch",
+          "count": 1
+        }
+      ],
+      "calls": [
+        {
+          "name": "message",
+          "count": 1
+        }
+      ],
+      "files": []
+    },
+    {
+      "kind": "turn",
+      "id": "918011b8-0028-4408-814e-a06a9f71565d",
+      "at": 1797586165769,
+      "sessionName": "Session 1",
+      "ending": "done",
+      "from": "message",
+      "sender": "Session-2",
+      "prompt": "Message from @Session-2: Run touch from-two.txt with Bash, then answer done.",
+      "reply": "done",
+      "tools": [
+        {
+          "name": "Bash",
+          "count": 1
+        },
+        {
+          "name": "ToolSearch",
+          "count": 1
+        }
+      ],
+      "calls": [
+        {
+          "name": "message",
+          "count": 1
+        }
+      ],
+      "files": []
+    },
+    {
+      "kind": "window",
+      "id": "e6453528-2564-44ab-902d-6f2c1bc55770",
+      "at": 1797586660533,
+      "sessionName": "Session 1",
+      "action": "confirm",
+      "text": "Messages that waited for Session 1, on reopening it: 1 message delivered, 1 message declined"
+    }
+  ],
+  "messagesBefore": {
+    "version": 1,
+    "messages": [
+      {
+        "id": "53465165-2238-4d83-80c2-6351976f71f0",
+        "status": "queued",
+        "from": {
+          "name": "Session 2"
+        },
+        "to": {
+          "name": "Session 1"
+        },
+        "text": "one"
+      },
+      {
+        "id": "35e1f63d-8e0d-4055-af8f-428f7df4dfcc",
+        "status": "queued",
+        "from": {
+          "name": "Session 2"
+        },
+        "to": {
+          "name": "Session 1"
+        },
+        "text": "two"
+      }
+    ]
+  },
+  "messagesAfter": {
+    "version": 1,
+    "messages": [
+      {
+        "id": "53465165-2238-4d83-80c2-6351976f71f0",
+        "status": "delivered",
+        "from": {
+          "name": "Session 2"
+        },
+        "to": {
+          "name": "Session 1"
+        },
+        "text": "one"
+      },
+      {
+        "id": "35e1f63d-8e0d-4055-af8f-428f7df4dfcc",
+        "status": "declined",
+        "from": {
+          "name": "Session 2"
+        },
+        "to": {
+          "name": "Session 1"
+        },
+        "text": "two"
+      }
+    ]
+  },
+  "batchBefore": {
+    "version": 1,
+    "branches": []
+  },
+  "batchRunning": {
+    "version": 1,
+    "branches": [
+      {
+        "repoPath": "/work/quill",
+        "branch": "task-t1-4-reverse-words",
+        "gate": {
+          "sha": "0502d86",
+          "result": "running",
+          "at": 1797590000000
+        },
+        "after": [],
+        "seenAhead": false,
+        "told": []
+      }
+    ]
+  },
+  "batchPassed": {
+    "version": 1,
+    "branches": [
+      {
+        "repoPath": "/work/quill",
+        "branch": "task-t1-4-reverse-words",
+        "gate": {
+          "sha": "0502d86",
+          "result": "passed",
+          "at": 1797590060000
+        },
+        "after": [],
+        "seenAhead": false,
+        "told": []
+      }
+    ]
+  }
+}

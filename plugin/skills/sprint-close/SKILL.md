@@ -102,6 +102,33 @@ whether to overwrite or stop.
      *Skip*, a note and room for screenshots, kept in the page's own storage, and Claude reads the results there. A
      page shared with another account gives it edit rights, or its marks aren't saved. The page stays out of the
      repo.
+   - **A watched walk**, when the session can also read what the app leaves behind as it runs: the user does the steps
+     and confirms looks, and Claude watches, marks and stops. Without such reads, the steps above are checked after
+     the walk.
+     - **Before it, only the new or risky steps are trialled** (this narrows the trial above), in a hidden copy of the
+       build with the real tools. A step carried over unchanged from a walk that passed isn't trialled again, even one
+       that has a session run something: the walk it passed in was its trial.
+     - **Each step carries its check**: what in the app's events or files passes it, what fails it, and whether it is
+       a *look*, which needs the user's eyes.
+     - **Claude launches the app shown, for the user's own mouse and keys, and only reads it**: the window's text and
+       screenshots, never a click, a key or a script of its own in it. It is the one launch of the app that is shown.
+       A step that needs close timing is still Claude's, run outside that window (by a tool, or in a hidden copy).
+     - **The step is found from what happens**, not from the user's reports: a watcher prints each event, and each
+       event is matched to the next open step. When one event could close two steps, the next open one takes it; when
+       that's unclear, Claude asks in the chat. A watcher run under a time limit is started again at each expiry, from
+       the time of its last line, so a long walk misses nothing.
+     - **Claude marks each step *Pass* or *Fail* on the page**, with its evidence, from what the step left behind: the
+       app's logs and files, the sessions' transcripts, git. **A look** gets Claude's screenshot, kept with the page,
+       and what Claude sees in it, marked *looks right, confirm?*; the user presses *Pass* or *Fail*. The user may
+       change any mark, from what they saw the step leave, and the user's mark wins.
+     - **A failure stops the walk three ways**: a red banner at the top of the page naming the step and what failed,
+       with the steps after it greyed; a desktop notification; and a chat message with the evidence. Claude says what
+       caused it (the app, the step's text, or its timing) and offers *retry*, *skip with a follow-up row* or *end
+       the walk*. Nothing goes on until the user picks, and only the user's choice clears the banner. A skip picked
+       there is the explicit deferral this step asks for, and its follow-up goes with the close's (step 3).
+     - **A step's own text may be fixed mid-walk**: Claude first reads every record of the page's storage (marks,
+       notes, screenshots), republishes the steps alone, checks that every record read before is still there, and
+       tells the user what changed.
 
 6. **Log check.** Every problem raised in the Log is resolved or explicitly deferred. Flag silent drops.
 

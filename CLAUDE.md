@@ -25,6 +25,7 @@ hook payloads and status line JSON carry local folder and transcript paths.
 | `e2e/` | End-to-end test of the built app (`pnpm e2e`), with a fake `claude` in `e2e/fake-agent/` |
 | `tools/e1-harness/` | The status-detection harness (`pnpm e1`), a regression check after Claude Code upgrades |
 | `tools/screenshots/` | The README's screenshots, from the hidden built app and the fake `claude` (`pnpm screenshots`); rerun when the window's look changes |
+| `tools/walk/` | A watched walk's tools (`pnpm walk launch`, `watch`, `page`, `notify`, sprint 4.5): the check Canopy shown and read, one line per event it leaves behind, and the walk page's template |
 | `tools/transcript/` | Each session of a check's data folder with its prompts, answers, tool calls and any question still waiting, read-only from Claude Code's transcripts (`pnpm transcript <data folder>`, T5-74) |
 | `.github/` | CI, issue and PR templates |
 
@@ -311,15 +312,20 @@ file wins.
 - **A manual check is prepared, walked, then verified** as `/canopy:sprint-close`, step 5 says (maintainer,
   2026-12-11 to 2026-12-16; generic since sprint 5.28): settings and prompts named at their step, a walk page with
   *Pass*, *Fail* and *Skip* when the session has the artifacts tools (shared as *Editor*), no close timing, a step that
-  changes later ones last, and each result read from what it left behind. This repo's own: **its throwaway repo is
-  under `canopy-e1/`**, with its plan and files, run in a build or the `pnpm dev` command, and **the walk's repos
+  changes later ones last, and each result read from what it left behind. **It is a watched walk** (maintainer,
+  2026-12-18, sprint 4.5): the user only does the steps, and Claude launches the check Canopy shown with
+  `pnpm walk launch`, reads it and never drives it, follows `pnpm walk watch`, marks each step on the page from its
+  evidence, leaves the user to mark only looks, and stops the walk at the first failure (`docs/workflow.md` →
+  *sprint-close*). This repo's own: **its throwaway repo is under `canopy-e1/`**, with its plan and files, run in a
+  build or the `pnpm dev` command, and **the walk's repos
   differ from their first letter** (T4-47: *b30* beside *b30s*). **The settings it names are Canopy's** (a repo's
   plan, *Workflow plugin*, *Issues*, setup script, found worktrees; app settings) and Claude Code's (T5-40). **The walk
-  page is made from the last walk's page** with only its steps and setup changed (T4-27). **Its steps name what the
+  page is made from the template in `tools/walk/page/`** with the walk's own `steps.json` (sprint 4.5; from the last
+  walk's page before it, T4-27). **Its steps name what the
   window shows** (the full sidebar's own buttons, *Stop* and *Reopen*; a step that wants a *turn ended* card selects
   another session first) **and sessions as Canopy numbers them, per repo** (T4-40: each repo's first is *Session 1*).
   **A step that has a session run something is trialled in a real session first** (T4-42: Claude refused a bare
-  `sleep 60`). A close-timing step is run by Claude in the hidden built app. Each step is checked against the repos'
+  `sleep 60`), unless it is carried over unchanged from a walk that passed (sprint 4.5). A close-timing step is run by Claude in the hidden built app. Each step is checked against the repos'
   git state, Canopy's session API, its `messages.json` log and **every session's transcript** (T4-21): the ids are in
   the data folder's `sessions.json`, each transcript is `~/.claude/projects/<its folder, each / and . as
   ->/<id>.jsonl`, and `pnpm transcript <data folder>` prints them (T5-74; `--session`, `--last <n>`, `--full`).
@@ -332,10 +338,12 @@ file wins.
   **Switch to another session and back while looking** (maintainer, 2026-12-05, sprint 2.2 retro): that is how 2.2's
   open diff was found to be lost on a switch. **Launch it with `CANOPY_HIDE_WINDOW=1`** (maintainer, 2026-12-05,
   T2-6), as `pnpm e2e` does: a shown window takes the maintainer's screen and keyboard, and keys typed meanwhile reach
-  it. Screenshots of the hidden window work. **And without `ELECTRON_RENDERER_URL`** (maintainer, 2026-12-06,
-  sprint 2.6 retro): Claude's sessions run inside the maintainer's `pnpm dev` Canopy, whose dev-server URL is in
-  their environment, and a Canopy launched with it loads the running Canopy's page instead of the build. `pnpm e2e`
-  drops it; a launch by hand runs under `env -u ELECTRON_RENDERER_URL`.
+  it. Screenshots of the hidden window work. **A watched walk's window is the one launch that is shown** (sprint 4.5):
+  `pnpm walk launch`, for the maintainer to drive, on a data folder under the system's temporary folder. **And
+  without `ELECTRON_RENDERER_URL`** (maintainer, 2026-12-06, sprint 2.6 retro): Claude's sessions run inside the
+  maintainer's `pnpm dev` Canopy, whose dev-server URL is in their environment, and a Canopy launched with it loads
+  the running Canopy's page instead of the build. `pnpm e2e` drops it; a launch by hand runs under
+  `env -u ELECTRON_RENDERER_URL`.
 - **Never touch the maintainer's own Canopy** (maintainer, 2026-12-06, sprint 2.5): they run it day to day with
   `pnpm dev` from the main checkout. Claude never runs `pnpm dev`, and launches Canopy only with
   `CANOPY_USER_DATA_DIR` set to a temporary folder, as `pnpm e2e` does: every instance otherwise shares the app data
