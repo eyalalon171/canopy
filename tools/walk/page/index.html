@@ -1,0 +1,854 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Manual walk</title>
+    <meta
+      name="claude:search"
+      content="A step-by-step manual test checklist for a desktop app build, watched live. Each numbered step says what to do and what should happen; a line under it shows whether the watcher passed or failed it from what it left behind, and the tester confirms looks with Pass or Fail. A red banner stops the walk at a failure. Also known as a test script, QA walkthrough or acceptance checklist."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&family=Overpass+Mono:wght@400;600&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: light-dark(#fbfbf2, #0d1c24);
+        --panel: light-dark(#ffffff, #13262f);
+        --ink: light-dark(#13242e, #e6eef0);
+        --soft: light-dark(#4d5f68, #9fb3ba);
+        --line: light-dark(#d9dccb, #24404c);
+        --sea: light-dark(#bfe3ee, #173a48);
+        --brown: light-dark(#a8551b, #e08a4c);
+        --mag: light-dark(#d6127e, #ff5fae);
+        --red: light-dark(#c8102e, #ff4d5e);
+        --pass: light-dark(#1d6f8c, #5cc4e6);
+        --code: light-dark(#eef1e4, #0a161c);
+      }
+      :root[data-theme='light'] {
+        color-scheme: light;
+      }
+      :root[data-theme='dark'] {
+        color-scheme: dark;
+      }
+      * {
+        box-sizing: border-box;
+        min-width: 0;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          16px/1.55 Overpass,
+          system-ui,
+          sans-serif;
+        overflow-x: clip;
+      }
+      code {
+        font:
+          14px Overpass Mono,
+          ui-monospace,
+          monospace;
+        background: var(--code);
+        padding: 1px 5px;
+        border-radius: 4px;
+        overflow-wrap: anywhere;
+      }
+      header {
+        background: var(--sea);
+        padding: 28px 16px 22px;
+      }
+      .wrap {
+        max-width: 980px;
+        margin: 0 auto;
+        padding: 0 16px;
+      }
+      header .wrap {
+        padding: 0;
+      }
+      h1 {
+        font-weight: 800;
+        font-size: clamp(30px, 5vw, 46px);
+        line-height: 1.05;
+        margin: 0 0 8px;
+      }
+      .sub {
+        color: var(--soft);
+        margin: 0 0 18px;
+        max-width: 70ch;
+      }
+      .bar {
+        display: flex;
+        height: 14px;
+        border-radius: 7px;
+        overflow: hidden;
+        background: var(--panel);
+        border: 1px solid var(--line);
+      }
+      .bar i {
+        display: block;
+        height: 100%;
+      }
+      .counts {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 18px;
+        margin-top: 10px;
+        font-weight: 600;
+      }
+      .counts span::before {
+        content: '';
+        display: inline-block;
+        width: 10px;
+        height: 10px;
+        border-radius: 2px;
+        margin-right: 6px;
+        background: var(--c);
+      }
+      #stop {
+        display: none;
+        position: sticky;
+        top: 0;
+        z-index: 6;
+        background: var(--red);
+        color: #fff;
+        padding: 12px 16px;
+      }
+      #stop.on {
+        display: block;
+      }
+      #stop .wrap {
+        padding: 0;
+      }
+      #stop b {
+        font-size: 19px;
+      }
+      #stop p {
+        margin: 4px 0 10px;
+      }
+      #stop button {
+        background: #fff;
+        color: var(--red);
+        border-color: #fff;
+      }
+      #banner,
+      #notice {
+        display: none;
+        margin: 16px auto 0;
+        max-width: 948px;
+        padding: 10px 14px;
+        border: 2px solid var(--mag);
+        border-radius: 8px;
+        font-weight: 600;
+      }
+      #notice {
+        border-color: var(--pass);
+      }
+      nav {
+        position: sticky;
+        top: 0;
+        z-index: 5;
+        background: var(--bg);
+        border-bottom: 1px solid var(--line);
+      }
+      nav .wrap {
+        display: flex;
+        gap: 6px;
+        overflow-x: auto;
+        padding: 8px 16px;
+      }
+      nav a {
+        flex: none;
+        color: var(--ink);
+        text-decoration: none;
+        font-weight: 600;
+        font-size: 14px;
+        padding: 6px 10px;
+        border-radius: 6px;
+        border: 1px solid var(--line);
+      }
+      nav a.done {
+        border-color: var(--pass);
+      }
+      nav a.bad {
+        border-color: var(--mag);
+        color: var(--mag);
+      }
+      details.setup {
+        margin: 22px 0 4px;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 12px 16px;
+      }
+      details.setup summary {
+        font-weight: 800;
+        cursor: pointer;
+      }
+      details.setup ul {
+        padding-left: 20px;
+        margin: 8px 0;
+      }
+      h2 {
+        font-weight: 800;
+        font-size: 24px;
+        line-height: 1.15;
+        margin: 34px 0 10px;
+        scroll-margin-top: 64px;
+      }
+      .step {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-left: 6px solid var(--line);
+        border-radius: 10px;
+        padding: 14px 16px;
+        margin: 10px 0;
+      }
+      .step.pass {
+        border-left-color: var(--pass);
+      }
+      .step.fail {
+        border-left-color: var(--mag);
+      }
+      .step.skip {
+        border-left-color: var(--brown);
+      }
+      .step.look {
+        border-left-style: dashed;
+        border-left-color: var(--brown);
+      }
+      .step.grey {
+        opacity: 0.4;
+        filter: grayscale(1);
+      }
+      .head {
+        display: flex;
+        gap: 12px;
+        align-items: baseline;
+      }
+      .num {
+        font-weight: 800;
+        font-size: 20px;
+        color: var(--brown);
+        flex: none;
+        width: 2ch;
+        text-align: right;
+      }
+      .do {
+        flex: 1;
+      }
+      .see,
+      .claude {
+        margin: 8px 0 0 calc(2ch + 12px);
+        padding-left: 12px;
+        border-left: 3px solid var(--sea);
+      }
+      .see .lbl,
+      .claude .lbl {
+        color: var(--soft);
+        font-weight: 600;
+      }
+      .claude {
+        border-left-color: var(--line);
+        font-size: 15px;
+      }
+      .claude.pass {
+        border-left-color: var(--pass);
+      }
+      .claude.fail {
+        border-left-color: var(--mag);
+      }
+      .claude.look {
+        border-left-color: var(--brown);
+      }
+      .claude .verdict {
+        font-weight: 800;
+      }
+      .claude img {
+        display: block;
+        max-width: min(100%, 520px);
+        margin-top: 6px;
+        border-radius: 6px;
+        border: 1px solid var(--line);
+      }
+      .cmd {
+        margin: 10px 0 0 calc(2ch + 12px);
+        display: flex;
+        gap: 8px;
+        align-items: stretch;
+      }
+      .cmd pre {
+        flex: 1;
+        margin: 0;
+        background: var(--code);
+        border-radius: 6px;
+        padding: 8px 10px;
+        font:
+          13px/1.45 Overpass Mono,
+          monospace;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+      button {
+        font:
+          600 15px Overpass,
+          sans-serif;
+        min-height: 40px;
+        padding: 0 14px;
+        border-radius: 8px;
+        border: 1px solid var(--line);
+        background: var(--bg);
+        color: var(--ink);
+        cursor: pointer;
+      }
+      button:focus-visible,
+      textarea:focus-visible {
+        outline: 3px solid var(--brown);
+        outline-offset: 2px;
+      }
+      .acts {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin: 12px 0 0 calc(2ch + 12px);
+        align-items: center;
+      }
+      .acts .r[aria-pressed='true'][data-v='pass'] {
+        background: var(--pass);
+        border-color: var(--pass);
+        color: #fff;
+      }
+      .acts .r[aria-pressed='true'][data-v='fail'] {
+        background: var(--mag);
+        border-color: var(--mag);
+        color: #fff;
+      }
+      .acts .r[aria-pressed='true'][data-v='skip'] {
+        background: var(--brown);
+        border-color: var(--brown);
+        color: #fff;
+      }
+      .acts .shot {
+        margin-left: auto;
+      }
+      .unsaved-flag {
+        display: none;
+        font-weight: 800;
+        font-size: 14px;
+        color: var(--mag);
+        border: 2px dashed var(--mag);
+        border-radius: 8px;
+        padding: 6px 10px;
+      }
+      .step.unsaved .unsaved-flag,
+      .final.unsaved .unsaved-flag {
+        display: inline-block;
+      }
+      .step.unsaved .acts .r[aria-pressed='true'] {
+        outline: 3px dashed var(--mag);
+        outline-offset: 3px;
+      }
+      .step.unsaved .num {
+        color: var(--mag);
+      }
+      textarea {
+        display: block;
+        width: calc(100% - 2ch - 12px);
+        margin: 10px 0 0 calc(2ch + 12px);
+        min-height: 44px;
+        font:
+          16px/1.4 Overpass,
+          sans-serif;
+        padding: 8px 10px;
+        border-radius: 8px;
+        border: 1px solid var(--line);
+        background: var(--bg);
+        color: var(--ink);
+        resize: vertical;
+      }
+      .shots {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin: 10px 0 0 calc(2ch + 12px);
+      }
+      .shots figure {
+        margin: 0;
+        position: relative;
+      }
+      .shots img {
+        display: block;
+        height: 96px;
+        max-width: 200px;
+        object-fit: cover;
+        border-radius: 6px;
+        border: 1px solid var(--line);
+      }
+      .shots button {
+        position: absolute;
+        top: 4px;
+        right: 4px;
+        min-height: 26px;
+        padding: 0 8px;
+        font-size: 13px;
+      }
+      .step.drag {
+        outline: 3px dashed var(--pass);
+      }
+      .state {
+        font-size: 13px;
+        color: var(--soft);
+        margin-left: calc(2ch + 12px);
+        min-height: 1em;
+      }
+      .final {
+        margin: 40px 0 60px;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 16px;
+      }
+      .final h2 {
+        margin-top: 0;
+      }
+      .final textarea {
+        margin-left: 0;
+        width: 100%;
+        min-height: 120px;
+      }
+      .final .acts {
+        margin-left: 0;
+      }
+      @media (max-width: 600px) {
+        .see,
+        .claude,
+        .cmd,
+        .acts,
+        .shots,
+        .state {
+          margin-left: 0;
+        }
+        textarea {
+          margin-left: 0;
+          width: 100%;
+        }
+        .num {
+          width: auto;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="stop" role="alert">
+      <div class="wrap">
+        <b id="stop-title"></b>
+        <p id="stop-what"></p>
+        <div class="acts" style="margin-left: 0">
+          <button type="button" data-choice="retry">Retry the step</button>
+          <button type="button" data-choice="skip">Skip it, with a follow-up row</button>
+          <button type="button" data-choice="end">End the walk</button>
+        </div>
+      </div>
+    </div>
+    <header>
+      <div class="wrap">
+        <h1 id="title">Manual walk</h1>
+        <p class="sub" id="sub">Loading the walk's steps…</p>
+        <div class="bar" id="bar" aria-hidden="true"></div>
+        <div class="counts" id="counts"></div>
+      </div>
+    </header>
+    <div id="banner"></div>
+    <div id="notice" role="status"></div>
+    <nav aria-label="Sections"><div class="wrap" id="nav"></div></nav>
+    <main class="wrap" id="main"></main>
+    <script type="module">
+      import {
+        validateWalk,
+        isUserMark,
+        isClaudeMark,
+        isFailure,
+        markOf,
+        tally,
+        stopped,
+        greyed,
+        esc,
+        fmt,
+      } from './logic.js';
+
+      const $ = (id) => document.getElementById(id);
+      const main = $('main');
+      const banner = $('banner');
+      const warn = (t) => {
+        banner.textContent = t;
+        banner.style.display = 'block';
+      };
+
+      let walk;
+      try {
+        const res = await fetch('./steps.json', { cache: 'no-store' });
+        const checked = validateWalk(await res.json());
+        if (!checked.walk) throw new Error(checked.errors.join('; '));
+        walk = checked.walk;
+      } catch (e) {
+        $('sub').textContent = "The walk's steps didn't load: " + (e?.message ?? e);
+        throw e;
+      }
+      const STEPS = walk.steps;
+      document.title = walk.title;
+      $('title').textContent = walk.title;
+      $('sub').innerHTML = fmt(walk.sub);
+
+      const users = {};
+      const claudes = {};
+      let failure;
+      let db = null;
+      let assets = null;
+
+      // The page, from steps.json: the setup, then each section's steps.
+      main.innerHTML =
+        `<details class="setup"><summary>What's set up</summary><ul>${walk.setup.map((l) => `<li>${fmt(l)}</li>`).join('')}</ul></details>` +
+        walk.sections
+          .map(
+            (sec) =>
+              `<h2 id="sec-${esc(sec.id)}">${esc(sec.title)}</h2>` +
+              STEPS.filter((s) => s.sec === sec.id)
+                .map((s) => {
+                  const n = STEPS.indexOf(s) + 1;
+                  return (
+                    `<section class="step" id="${esc(s.id)}"><div class="head"><span class="num">${n}</span><div class="do">${fmt(s.do)}</div></div>` +
+                    (s.cmd
+                      ? `<div class="cmd"><pre>${esc(s.cmd)}</pre><button class="copy" type="button">Copy</button></div>`
+                      : '') +
+                    `<div class="see"><span class="lbl">Should:</span> ${fmt(s.see)}</div>` +
+                    `<div class="claude"></div>` +
+                    `<div class="acts"><button class="r" type="button" data-v="pass" aria-pressed="false">✓ Pass</button><button class="r" type="button" data-v="fail" aria-pressed="false">✗ Fail</button><button class="r" type="button" data-v="skip" aria-pressed="false">– Skip</button><span class="unsaved-flag" role="status">Not saved · retrying</span><button class="shot" type="button">Add screenshot</button><input type="file" accept="image/*" multiple hidden></div>` +
+                    `<textarea placeholder="Note (optional). Paste a screenshot here too." aria-label="Note for step ${n}"></textarea><div class="shots"></div><div class="state" aria-live="polite"></div></section>`
+                  );
+                })
+                .join(''),
+          )
+          .join('') +
+        `<section class="final" id="general"><h2>Your notes, last</h2><textarea id="gnote" placeholder="Anything else you noticed. Paste screenshots here too."></textarea><div class="shots" id="gshots"></div><div class="acts"><button class="shot" type="button" id="gshot">Add screenshot</button><input type="file" accept="image/*" multiple hidden id="gfile"><button type="button" id="done">Mark the walk done</button><span class="unsaved-flag" role="status">Not saved · retrying</span><span class="state" id="gstate" aria-live="polite"></span></div></section>`;
+      $('nav').innerHTML = walk.sections
+        .map(
+          (s) =>
+            `<a href="#sec-${esc(s.id)}" data-s="${esc(s.id)}">${esc(s.title.split('.')[0])}</a>`,
+        )
+        .join('');
+
+      const blob = (id) => `/_blob/${encodeURIComponent(id)}`;
+      const box = (id) => (id === 'general' ? $('general') : $(id));
+
+      // T4-67: a save that fails shows on the step's own mark, and is tried again until it lands.
+      const queues = {},
+        retry = {},
+        failed = new Set();
+      function unsaved(id, on) {
+        const el = box(id);
+        if (el) el.classList.toggle('unsaved', on);
+        if (on) failed.add(id);
+        else failed.delete(id);
+        if (failed.size)
+          warn(
+            `${failed.size} result${failed.size > 1 ? 's' : ''} not saved yet: marked on ${failed.size > 1 ? 'their steps' : 'its step'}, and tried again.`,
+          );
+        else if (banner.textContent.includes('not saved yet')) banner.style.display = 'none';
+      }
+      function state(id, t) {
+        const el = id === 'general' ? $('gstate') : document.querySelector(`#${id} .state`);
+        if (el) el.textContent = t;
+      }
+      function push(id, tries) {
+        clearTimeout(retry[id]);
+        const doc = users[id];
+        queues[id] = (queues[id] || Promise.resolve())
+          .then(() => db.doc((id === 'general' ? 'walk/' : 'steps/') + id).set(doc))
+          .then(() => {
+            if (users[id] === doc) {
+              unsaved(id, false);
+              state(id, 'Saved');
+            }
+          })
+          .catch((e) => {
+            if (users[id] !== doc) return;
+            unsaved(id, true);
+            state(id, 'Not saved (' + ((e && e.message) || e) + '): trying again…');
+            retry[id] = setTimeout(() => push(id, tries + 1), Math.min(30000, 2000 * 2 ** tries));
+          });
+      }
+      function save(id, patch) {
+        users[id] = { ...(users[id] || {}), ...patch, at: Date.now() };
+        render(id);
+        tally_();
+        if (!db) {
+          unsaved(id, true);
+          state(id, 'Not saved: open this page on claude.ai, signed in.');
+          return;
+        }
+        push(id, 0);
+      }
+      addEventListener('online', () => {
+        if (db) for (const id of [...failed]) push(id, 0);
+      });
+
+      function shotsHtml(list) {
+        return (list || [])
+          .map(
+            (a, i) =>
+              `<figure><a href="${blob(a.id)}" target="_blank" rel="noopener"><img alt="Screenshot ${i + 1}" src="${blob(a.id)}"></a><button type="button" data-i="${i}" aria-label="Remove screenshot ${i + 1}">✕</button></figure>`,
+          )
+          .join('');
+      }
+
+      // Claude's line under a step: watching, passed with its evidence, failed, or a look to confirm.
+      function claudeLine(id) {
+        const c = claudes[id];
+        if (!c) return '';
+        const evidence = c.evidence ? ` ${esc(c.evidence)}` : '';
+        const shot = c.shot
+          ? `<a href="${blob(c.shot)}" target="_blank" rel="noopener"><img alt="Claude's screenshot" src="${blob(c.shot)}"></a>`
+          : '';
+        const verdict = {
+          watching: 'watching…',
+          pass: '✓ passed:',
+          fail: '✗ failed:',
+          look: 'looks right, confirm?',
+        }[c.status];
+        return `<span class="lbl">Claude:</span> <span class="verdict">${verdict}</span>${evidence}${shot}`;
+      }
+
+      function render(id) {
+        const r = users[id] || {};
+        if (id === 'general') {
+          const t = $('gnote');
+          if (document.activeElement !== t) t.value = r.note || '';
+          $('gshots').innerHTML = shotsHtml(r.shots);
+          $('done').textContent = r.done ? 'Done ✓ (click to reopen)' : 'Mark the walk done';
+          return;
+        }
+        const el = $(id);
+        if (!el) return;
+        const mark = markOf(users[id], claudes[id]);
+        el.classList.remove('pass', 'fail', 'skip', 'look');
+        if (mark.status && mark.status !== 'watching') el.classList.add(mark.status);
+        for (const b of el.querySelectorAll('.r'))
+          b.setAttribute('aria-pressed', String(b.dataset.v === r.status));
+        const t = el.querySelector('textarea');
+        if (document.activeElement !== t) t.value = r.note || '';
+        el.querySelector('.shots').innerHTML = shotsHtml(r.shots);
+        const line = el.querySelector('.claude');
+        line.className = 'claude ' + (claudes[id]?.status ?? '');
+        line.innerHTML = claudeLine(id);
+        line.style.display = claudes[id] ? '' : 'none';
+      }
+
+      function tally_() {
+        const c = tally(STEPS, users, claudes);
+        const T = STEPS.length || 1;
+        const parts = [
+          ['pass', 'var(--pass)', 'passed'],
+          ['fail', 'var(--mag)', 'failed'],
+          ['skip', 'var(--brown)', 'skipped'],
+        ];
+        $('bar').innerHTML = parts
+          .map(([k, col]) => `<i style="width:${(c[k] / T) * 100}%;background:${col}"></i>`)
+          .join('');
+        $('counts').innerHTML =
+          parts.map(([k, col, l]) => `<span style="--c:${col}">${c[k]} ${l}</span>`).join('') +
+          (c.look ? `<span style="--c:var(--brown)">${c.look} to confirm</span>` : '') +
+          `<span style="--c:var(--line)">${c.open} open</span>` +
+          `<span style="--c:transparent">${c.byClaude} marked by Claude, ${c.byUser} by you</span>`;
+        for (const a of document.querySelectorAll('nav a')) {
+          const ss = STEPS.filter((s) => s.sec === a.dataset.s);
+          const marks = ss.map((s) => markOf(users[s.id], claudes[s.id]).status);
+          a.classList.toggle('bad', marks.includes('fail') || ss.some((s) => failed.has(s.id)));
+          a.classList.toggle(
+            'done',
+            marks.every((m) => m === 'pass' || m === 'fail' || m === 'skip'),
+          );
+        }
+        // The stop: a red banner naming the step and what failed; the steps after it greyed.
+        const grey = greyed(STEPS, failure);
+        for (const s of STEPS) $(s.id)?.classList.toggle('grey', grey.has(s.id));
+        const stop = $('stop');
+        stop.classList.toggle('on', stopped(failure));
+        // The section bar sticks under the stop, not behind it.
+        document.querySelector('nav').style.top = stopped(failure) ? `${stop.offsetHeight}px` : '0';
+        if (stopped(failure)) {
+          const n = STEPS.findIndex((s) => s.id === failure.step) + 1;
+          $('stop-title').textContent = `The walk stopped at step ${n || failure.step}`;
+          $('stop-what').textContent =
+            failure.what + (failure.cause ? ` Cause: ${failure.cause}` : '');
+        }
+      }
+
+      async function upload(id, files) {
+        if (!assets) {
+          state(id, 'Screenshots need this page open on claude.ai, signed in.');
+          return;
+        }
+        for (const f of files) {
+          if (!f.type.startsWith('image/')) continue;
+          state(id, 'Uploading…');
+          try {
+            const a = await assets.upload(f);
+            save(id, { shots: [...(users[id]?.shots || []), { id: a.id }] });
+          } catch (e) {
+            state(id, 'Upload failed: ' + ((e && e.message) || e));
+          }
+        }
+      }
+      const timers = {};
+      function wire(id, root, ta, fileIn, shotBtn, shotsEl) {
+        ta.addEventListener('input', () => {
+          clearTimeout(timers[id]);
+          timers[id] = setTimeout(() => save(id, { note: ta.value }), 700);
+        });
+        ta.addEventListener('blur', () => {
+          clearTimeout(timers[id]);
+          if ((users[id]?.note || '') !== ta.value) save(id, { note: ta.value });
+        });
+        shotBtn.addEventListener('click', () => fileIn.click());
+        fileIn.addEventListener('change', () => {
+          upload(id, [...fileIn.files]);
+          fileIn.value = '';
+        });
+        root.addEventListener('paste', (e) => {
+          const fs = [...(e.clipboardData?.files || [])];
+          if (fs.length) {
+            e.preventDefault();
+            upload(id, fs);
+          }
+        });
+        root.addEventListener('dragover', (e) => {
+          e.preventDefault();
+          root.classList.add('drag');
+        });
+        root.addEventListener('dragleave', () => root.classList.remove('drag'));
+        root.addEventListener('drop', (e) => {
+          e.preventDefault();
+          root.classList.remove('drag');
+          upload(id, [...(e.dataTransfer?.files || [])]);
+        });
+        shotsEl.addEventListener('click', (e) => {
+          const b = e.target.closest('button[data-i]');
+          if (!b) return;
+          const cur = [...(users[id]?.shots || [])];
+          cur.splice(+b.dataset.i, 1);
+          save(id, { shots: cur });
+        });
+      }
+      for (const s of STEPS) {
+        const el = $(s.id);
+        for (const b of el.querySelectorAll('.r'))
+          b.addEventListener('click', () =>
+            save(s.id, { status: users[s.id]?.status === b.dataset.v ? null : b.dataset.v }),
+          );
+        const cp = el.querySelector('.copy');
+        if (cp)
+          cp.addEventListener('click', async () => {
+            try {
+              await navigator.clipboard.writeText(s.cmd);
+              cp.textContent = 'Copied';
+            } catch {
+              cp.textContent = 'Select and copy';
+            }
+            setTimeout(() => (cp.textContent = 'Copy'), 1500);
+          });
+        wire(
+          s.id,
+          el,
+          el.querySelector('textarea'),
+          el.querySelector('input[type=file]'),
+          el.querySelector('.shot'),
+          el.querySelector('.shots'),
+        );
+        render(s.id);
+      }
+      wire('general', $('general'), $('gnote'), $('gfile'), $('gshot'), $('gshots'));
+      $('done').addEventListener('click', () => save('general', { done: !users.general?.done }));
+
+      // The user's choice on a stop clears it; Claude reads it and goes on.
+      for (const b of document.querySelectorAll('#stop button[data-choice]'))
+        b.addEventListener('click', async () => {
+          if (!db || !failure) return;
+          const choice = b.dataset.choice;
+          failure = { ...failure, choice, choiceAt: Date.now() };
+          tally_();
+          try {
+            await db.doc('walk/failure').set(failure);
+          } catch (e) {
+            warn('Your choice did not save (' + ((e && e.message) || e) + '): say it in the chat.');
+          }
+        });
+      tally_();
+
+      const slow = setTimeout(() => warn("Still connecting to the page's saved results…"), 10000);
+      try {
+        db = await claude.use('db');
+      } catch {
+        db = null;
+      }
+      try {
+        assets = await claude.use('assets');
+      } catch {
+        assets = null;
+      }
+      if (!db) {
+        clearTimeout(slow);
+        warn("Results can't be saved in this view. Open the page on claude.ai, signed in.");
+      } else {
+        const ready = () => {
+          clearTimeout(slow);
+          if (banner.textContent.startsWith('Still')) banner.style.display = 'none';
+        };
+        const oops = (e) => {
+          clearTimeout(slow);
+          warn("Couldn't read saved results: " + ((e && e.message) || e));
+        };
+        db.collection('steps').onSnapshot((snap) => {
+          ready();
+          for (const d of snap.docs) {
+            const v = d.data();
+            if (!isUserMark(v)) continue;
+            if (users[d.id] && users[d.id].at > (v.at || 0)) continue;
+            users[d.id] = { ...v };
+            render(d.id);
+          }
+          tally_();
+        }, oops);
+        db.collection('claude').onSnapshot((snap) => {
+          ready();
+          for (const id of Object.keys(claudes)) delete claudes[id];
+          for (const d of snap.docs) if (isClaudeMark(d.data())) claudes[d.id] = { ...d.data() };
+          for (const s of STEPS) render(s.id);
+          tally_();
+        }, oops);
+        db.doc('walk/failure').onSnapshot((snap) => {
+          failure = snap.exists && isFailure(snap.data()) ? { ...snap.data() } : undefined;
+          tally_();
+        }, oops);
+        db.doc('walk/notice').onSnapshot((snap) => {
+          const n = $('notice');
+          const v = snap.exists ? snap.data() : undefined;
+          n.textContent = v && typeof v.text === 'string' ? 'Claude: ' + v.text : '';
+          n.style.display = n.textContent ? 'block' : 'none';
+        }, oops);
+        db.doc('walk/general').onSnapshot((snap) => {
+          if (snap.exists) {
+            const v = snap.data();
+            if (!(users.general && users.general.at > (v.at || 0))) {
+              users.general = { ...v };
+              render('general');
+            }
+          }
+        }, oops);
+      }
+    </script>
+  </body>
+</html>

@@ -3,6 +3,7 @@
   "references": [
     { "path": "./tsconfig.node.json" },
     { "path": "./tsconfig.web.json" },
-    { "path": "./tools/e1-harness" }
+    { "path": "./tools/e1-harness" },
+    { "path": "./tools/walk" }
   ]
 }
