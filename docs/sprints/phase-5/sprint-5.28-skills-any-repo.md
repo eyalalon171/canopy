@@ -2,10 +2,10 @@
 sprint: "5.28"
 phase: 5
 title: Skills in any repo — the workflow rules any repo needs moved into the skills, proven in a second repo
-status: in-progress
+status: closed
 planned: 2026-12-18
 opened: 2026-12-18
-closed:
+closed: 2026-12-18
 branch: sprint-5.28-skills-any-repo
 base: main
 depends_on: ["5.27"]
@@ -62,7 +62,7 @@ issues: [164]
   the trial repo, `/canopy:task start` and `/canopy:task close` on one task run its check as `pytest` and open its PR
   on GitHub, found from the repo itself, and the transcript shows no `pnpm`, `ci:report` or `e2e/` (read with
   `pnpm transcript`; the brief's *Trial* criterion, first half).
-- [ ] **P7 T5-135, folded in** (the lead's boundary, 2026-12-18): `batch`'s step 5 names the gate to use when the
+- [x] **P7 T5-135, folded in** (the lead's boundary, 2026-12-18): `batch`'s step 5 names the gate to use when the
   repo's rules name none, worded for any repo, and `sprint-start`'s batch step says when the draft PR opens, as
   `sprint-close` does; both read again in a fresh read of the changed skills.
 
@@ -231,17 +231,37 @@ the workers, before the lead's `plan-2026-12-18`.
 
 ## Close
 
-- **Outcome:**
-- **Tests:**
-- **Manual verification:**
-- **Decisions recorded:**
-- **Retro:**
-- **Deferred:**
+- **Outcome:** the workflow rules any repo needs are in the plugin: `conventions.md` gains *A worker's close in a
+  batch*, *The gate* and *Files every branch adds to* in its table of rules, and five rules every skill keeps;
+  `batch`, `sprint-start`, `sprint-close` and `task` gain the lessons their steps need (the Log's review, rule by
+  rule). `docs/workflow.md` keeps only this repo's rules (188 → 99 lines), `CLAUDE.md` its own lessons and pointers
+  (438 → 373 lines, its product rules unchanged). `workflow-plugin.test.ts` guards the skills' words by line. T5-135's
+  two gaps are closed (P7). In a throwaway Python repo, *quill*, `/canopy:task` started and closed a task with
+  `uv run pytest` and GitHub found from the repo (P6). 5.27's head is merged in, keeping both.
+- **Tests:** TESTS
+- **Manual verification:** P6's task trial passed before the merge (the Log). The batch half of the brief's *Trial*
+  criterion needs the built app and goes to the lead for the batch's manual-check row: *quill* listed in Canopy with
+  *Workflow plugin* on, `/canopy:batch T1-2 T1-3` run to merge with one gate, its steps finding `uv run pytest` and
+  GitHub themselves, and no `pnpm`, `ci:report` or `e2e/` in any session's transcript. T1-1's PR #1 is open, ready,
+  and unmerged.
+- **Decisions recorded:** none; the brief's decisions 12 and 13 hold.
+- **Retro:** the fresh read (`claude -p`, `claude-haiku-5-5`, read-only tools, this branch's plugin) answered its
+  twelve checks from the right lines and found two gaps between the skills (conventions' default gate left out the
+  end-to-end tests that `batch`'s names; `sprint-close`'s batch step 14 didn't name a docs-only close's format
+  check), both fixed. Of the review's 72 rules, 23 were marked generic in whole or part, 34 this repo's in whole or part, and 24 stale in whole or part: already in a skill, or contradicted by a later rule
+  (S2 and T2 still said a worker runs `pnpm check`, which B2 replaced on 2026-12-14). The trial cost four turns and
+  found no `pnpm` anywhere; its one gap (below) is in how a skill reads a repo with no rule for a docs-only push.
+- **Deferred:** none of the Plan. One follow-up, to the lead: after the 🟢 row's push, a repo whose rules don't say
+  whether a docs-only push needs the gate again got the check alone, with CI on that commit unwatched (P6's trial).
 - **Deviations:**
   ```yaml
-  - action:
-    target:
-    change:
-    rationale:
+  - action: reshape
+    target: T5-135
+    change: 🟢, folded into 5.28 (P7)
+    rationale: the lead's boundary folded it in; both gaps worded for any repo
+  - action: add
+    target: a follow-up, no id
+    change: the default for a docs-only push after a passed gate, in conventions' table of rules
+    rationale: P6's trial, task close step 6
   ```
-- **Next hint:**
+- **Next hint:** the batch walk's *quill* half (the batch of two tasks) is the brief's last *Trial* criterion.
