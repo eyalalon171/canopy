@@ -125,7 +125,6 @@ async function lead(): Promise<WindowAction[]> {
         args.some((a) => a.startsWith('refs/remotes/origin/main')) ? 'a'.repeat(40) : undefined,
       ),
     notify: () => Promise.resolve(),
-    realpath: (path) => Promise.resolve(path),
     note: () => undefined,
     leadChanged: () => rows.push('lead'),
     run: () => Promise.resolve({ code: 1, stdout: '', stderr: '' }),
