@@ -22,8 +22,9 @@
  */
 import type { BatchBranch, BatchWait, RepoBatch, TrainState, TrainView } from '../../shared/batch';
 import { branchItem, keyedId, splitKeyedId, type Plan, type RepoPlan } from '../../shared/plan';
+import { pathInside } from '../linked-paths';
 import { parseRoadmap } from '../plans/canopy-format';
-import { covers, ownershipText, relativeIn, sprintRowOf, type FileOwner } from './ownership';
+import { covers, ownershipText, sprintRowOf, type FileOwner } from './ownership';
 import {
   checkedHead,
   itemOf,
@@ -79,8 +80,6 @@ export interface BatchWorld {
   changed(batch: RepoBatch): void;
   /** Sends a notice from Canopy to a session (P4): through the message log, queued for a closed one. */
   notify(sessionId: string, text: string): Promise<void>;
-  /** A folder as the disk resolves it (sprint 5.12); undefined when it can't be. */
-  realpath?(path: string): Promise<string | undefined>;
   /** A line from Canopy to the user on the repo's log, posted to no session (sprint 5.12, P3). */
   note?(repoPath: string, text: string): void;
   /** Git with its exit code and extra variables (`gitExit`), which building a train needs (sprint 5.18, P2). */
@@ -1197,8 +1196,7 @@ export class BatchService {
     const batch = me === undefined ? undefined : this.#batches.get(me.repoPath);
     if (me?.folder === undefined || batch === undefined) return;
     const { repoPath } = me;
-    const real = await this.world.realpath?.(me.folder);
-    const file = relativeIn(real === undefined ? [me.folder] : [me.folder, real], path);
+    const file = pathInside(path, me.folder); // T7-52: both sides resolved
     if (file === undefined) return;
     const planOf = (branch: string) => this.world.plan(repoPath, branchItem(branch)?.key);
     if (me.branch !== undefined && covers(sprintRowOf(planOf(me.branch), me.branch)?.touches, file))

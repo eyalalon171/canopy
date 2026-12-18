@@ -2,7 +2,6 @@
  * Canopy's main process: owns the window, the sessions and the hook socket. Security baseline in ADR 0007.
  */
 import { execFile } from 'node:child_process';
-import { realpath } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, isAbsolute, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -2026,7 +2025,6 @@ async function main(): Promise<void> {
     notify: async (sessionId, text) => {
       await messages?.center.notify(sessionId, text);
     },
-    realpath: (path) => realpath(path).catch(() => undefined), // 5.12: an edit's folder as the disk has it
     note: (repoPath, text) => messages?.center.tellUser(repoPath, text), // 5.12, P3: the coordinator's mark
     leadChanged: (repoPath, sessionId, text) => {
       windowAction('lead', text, sessionId, repoPath); // 5.19, P4; its words by how (T5-103, T5-105)
