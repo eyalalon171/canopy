@@ -61,6 +61,8 @@ the skills and `plugin/reference/conventions.md`; its sprint file's Log has the 
 - **A sprint in a batch that changes skills checks before its merge** `/canopy:sprint-resume` on its own branch and a
   read of each changed skill in a session started with `claude --plugin-dir <its worktree>/plugin` (maintainer, 2026-12-12, T5-49); a check
   that needs the built app goes in the batch's manual-check row.
+- **The batch's manual-check row is a watched walk** (maintainer, 2026-12-18, sprint 4.5): walked after the whole batch
+  is on `main`, in one `pnpm dist` build of it, with the lead watching it as *sprint-close*'s *A watched walk* says.
 - **The retro** (maintainer, 2026-12-12) is measured against the [batch-flow brief](research/briefs/batch-flow-design-brief.md)'s *Success
   measures*: time from the last *ready* to the last merge, full gate runs, messages per task, asks, false notices. It
   goes in `docs/batches/<date>.md`, one file per batch, written as public (no personal data, no local paths), and its
@@ -77,6 +79,32 @@ the skills and `plugin/reference/conventions.md`; its sprint file's Log has the 
   two statuses, and green means both on the head commit. A run on demand is `gh workflow run CI`, `pnpm check` only.
 - **A skills sprint's fresh read** (maintainer, 2026-12-12, sprint 5.23) passes `--plugin-dir <worktree>/plugin` and
   `--model claude-haiku-5-5`, under `env -u` for each `CANOPY_*` variable.
+- **A watched walk** (maintainer, 2026-12-18, sprint 4.5; the skill's step 5) uses `pnpm walk` (`tools/walk/`):
+  - **The page:** the walk's steps in a `steps.json` (each step's `id`, `sec`, `do`, `cmd`, `see`, `look` and
+    `check`: `says`, what Claude reads, and `pass` and `fail`, patterns over the watcher's lines), then
+    `pnpm walk page <steps.json> <out folder>`, which checks them and writes `index.html` (the template,
+    `tools/walk/page/`), `logic.js` and `steps.json`, published together as one private artifact with
+    `publish_files` and given `db` and `assets` with `declare_capabilities`. The user's marks are `steps/<id>`, Claude's
+    `claude/<id>` (`status` `watching`, `pass`, `fail` or `look`; `evidence`; `shot`, an asset id from
+    `upload_asset`), the stop `walk/failure` (`step`, `what`, `cause`; the user's `choice` clears it) and a notice
+    `walk/notice` (`text`), each written by Claude with `db_write`. A walk continued from an earlier page republishes
+    that artifact from the template with the same step ids, so its marks stay.
+  - **The window:** `pnpm walk launch <data folder>` (in a batch, through its lock), run in the background: the
+    `pnpm dist` build shown, on a data folder under the system's temporary folder (it refuses any other), without
+    `ELECTRON_RENDERER_URL`, `CANOPY_*` or Claude Code's own variables. Its first line names its read server on
+    `127.0.0.1`: `GET /sessions`, `/text?selector=<css>` and `/screenshot`, nothing else. Its shown window takes the
+    user's real keys as a Terminal launch does, ⌘, and ⌘. included, and ⌘Esc arrives as neither (sprint 4.5's
+    opening trial).
+  - **The events:** `pnpm walk watch <data folder> --steps <steps.json> --from <first step's id>` under the Monitor
+    tool, one line per new row of `activity/*.jsonl` (a turn's end, a call, a Window row; a turn's start is its
+    transcript's prompt), status in `messages.json`, field of `batch.json`, transcript event of `sessions.json`'s
+    sessions and Canopy's own, and `HEAD` or branch change of each repo and worktree; a `step` line names the next
+    open step a line passes or fails, which Claude checks before it marks it. At the Monitor's expiry it runs again
+    with `--since <HH:MM of its last line>`.
+  - **A stop:** `walk/failure` written, `pnpm walk notify "<step and what failed>"`, and the chat message.
+  - **A step's text fixed mid-walk:** `db_list` of `steps`, `claude` and `walk` saved to a scratch file, `steps.json`
+    edited and republished alone (`publish_files` with only it), the lists read again and compared, then
+    `walk/notice` and the chat say what changed.
 - **Licence notices in the build** (maintainer, 2026-12-06, sprint 2.5): for each piece of third-party code the sprint adds,
   `pnpm exec electron-vite build`, and `out/` still contains its notice (`CLAUDE.md` → *Third-party code*).
 
