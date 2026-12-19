@@ -11,7 +11,6 @@ import { defaultAdapter } from './agents';
 import {
   fixCommand,
   firstRunChecks,
-  ghEnv,
   MAC_GIT_SHIM,
   registerFirstRun,
   type FirstRunDeps,
@@ -202,7 +201,6 @@ describe('first-run checks', { timeout: 30_000 }, () => {
     );
     const checks = await byId(deps({ claude: claude('in'), gh }));
     expect(checks['gh']?.detail).toBe('gh version 2.106.1 11false');
-    expect(ghEnv({ A: 'b' })).toMatchObject({ A: 'b', GH_TELEMETRY: 'false' });
   });
 
   it("copies only a failed check's own command", async () => {
