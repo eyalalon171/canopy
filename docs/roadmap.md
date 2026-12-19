@@ -17,7 +17,7 @@ a session).
 | 3 | Worktree lifecycle | Squash-aware merge detection, safe removal with carry-over (ADR 0005). On hold (maintainer, 2026-12-06; Deferred). The per-repo setup script moved to sprint 5.2 (maintainer, 2026-12-08) | Worktrees are created and removed without leaving Canopy | ⏸ |
 | 4 | Public release | Builds, docs, screenshots, name check | A stranger can install Canopy and start a session from the README | 🟢 |
 | 5 | Plans | A view of each repo's plan across its open branches, in a documented format; sessions started from plan items; the workflow as a per-repo plugin; a session API, each action confirmed in the window ([plans brief](research/briefs/plans-design-brief.md)) | The maintainer starts work from the plans view, and sessions keep the plan readable without per-repo setup | 🟡 |
-| 6 | Phone | Canopy controlled from a phone over the user's own VPN (Tailscale Serve): a web app each Canopy serves, paired by QR code per Mac, showing every session's light, answering prompts, sending prompts, starting and stopping sessions; opt-in push; several Macs in one list ([phone brief](research/briefs/phone-design-brief.md)). After Phase 7 (Fly) and before Phase 8 (Projects) (maintainer, 2026-12-19); it carries Fly's queue and answers ([Fly brief](research/briefs/fly-design-brief.md), decision 7) | The maintainer, away from the desk, learns from the phone that a session needs them and unblocks it from the phone, on any of their Macs | ⚪ |
+| 6 | Phone | *Fly* on a phone over the user's own VPN (Tailscale, WireGuard tried): one web app any paired Mac serves, holding every Mac, an asleep one's last snapshot greyed; QR pairing per Mac; Fly's cards answered, Canopy's asks and a batch's start confirmed, Canopy's session as a pinned chat, a read-only terminal; opt-in push; Plans, Activity and Usage ([phone brief](research/briefs/phone-design-brief.md), amended 2026-12-19). After Phase 7 (Fly) and before Phase 8 (Projects) (maintainer, 2026-12-19) | The maintainer, away from the desk, learns from the phone that a session needs them and unblocks it from the phone, on either Mac, while the other is asleep | ⚪ |
 | 7 | Fly | A *Fly* page in the window that drives every session: one queue of what needs the user (prompts, questions and plan approvals with their options; turns ended with the last reply; Canopy's own asks; branches clear to merge), answered in place, beside each session's progress ([Fly brief](research/briefs/fly-design-brief.md)); *Canopy*, a session of Canopy's own, and a *lead* per project, in three modes ([leads brief](research/briefs/leads-design-brief.md)). Before Phase 6 | The maintainer answers every session from Fly without looking for the session that waits | 🟡 |
 | 8 | Projects | One plain vocabulary for developers and non-programmers alike (*Project*, *Branch*, *Snapshot*, *Back up*, *Review request*, *Merge into main*), in the window and, per project, in what Claude says; *Create a project* under `~/Canopy/`, with an optional GitHub or GitLab copy; first-run help ([projects brief](research/briefs/projects-design-brief.md)). After Phases 7 and 6 (maintainer, 2026-12-19) | The newcomer walk passes: from the README alone, on a fresh macOS account, a project is created, Claude builds a page, and it's snapshotted and backed up | ⚪ |
 
@@ -74,7 +74,7 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | 45 | [7.4 full-auto](sprints/phase-7/sprint-7.4-full-auto.md) | 🟢 | From the [leads brief](research/briefs/leads-design-brief.md)… |
 | 46 | [4.5 watched-walk](sprints/phase-4/sprint-4.5-watched-walk.md) | 🟢 | Done 2026-12-18, #273: `pnpm walk` (launch shown and read-only, watch, page, notify) in `tools/walk/`, the watched walk in `/canopy:sprint-close` step 5, `docs/workflow.md` and `CLAUDE.md`; P9 and the manual checks in T4-81 |
 | 47 | [8.1 words](sprints/phase-8/sprint-8.1-words.md) | ⚪ | From the [projects brief](research/briefs/projects-design-brief.md): a mockup of four sets of words at the opening, with Canopy's own words (*batch*, *train*, *ask*, *gate*, *Hold*, *Put ahead*) each kept or renamed there; set C across the window (4.3's first-run pane, the asks and a batch's states included), README, guide and screenshots, from one table of the words, kept by an e2e test that reads the empty-data welcome too; *Claude's words* per project through the adapter, after a trial, with an e1 check; *Fly*'s name among the mockup's choices. After 7.4 and 5.25 docked-asks (maintainer, 2026-12-13) |
-| 48 | [8.2 create](sprints/phase-8/sprint-8.2-create.md) | ⚪ | From the projects brief, built on 4.3 first-run: *Create a project* (`~/Canopy/<name>/main/`, branches beside it, a README, `.gitignore` and first snapshot, an optional private GitHub or GitLab copy offered when `gh` or `glab` is found); 4.3's pane grown into the welcome, its checks gaining a git name and email and `glab`, every fix copied and never run; the layout stored, or found in the projects folder (maintainer). After 8.1, and after T1-18 (maintainer, 2026-12-13). Then Phase 6 |
+| 48 | [8.2 create](sprints/phase-8/sprint-8.2-create.md) | ⚪ | From the projects brief, built on 4.3 first-run: *Create a project* (`~/Canopy/<name>/main/`, branches beside it, a README, `.gitignore` and first snapshot, an optional private GitHub or GitLab copy offered when `gh` or `glab` is found); 4.3's pane grown into the welcome, its checks gaining a git name and email and `glab`, every fix copied and never run; the layout stored, or found in the projects folder (maintainer). After 8.1, and after T1-18 (maintainer, 2026-12-13) |
 | 49 | [5.15 deep-ids](sprints/phase-5/sprint-5.15-deep-ids.md) | 🟢 | From #65: sprint ids with further levels (`2.4.1`, `2.4.1.2`), each… |
 | 50 | [7.5 project-settings](sprints/phase-7/sprint-7.5-project-settings.md) | 🟢 | Split from 7.3 at its planning (maintainer, 2026-12-12), from the… |
 | 51 | [5.19 activity](sprints/phase-5/sprint-5.19-activity.md) | 🟢 | From the batch-flow brief, (C): the per-turn records built from hooks… |
@@ -93,6 +93,10 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | 64 | [7.8 fly-focus](sprints/phase-7/sprint-7.8-fly-focus.md) | 🟢 | From the [Fly focus brief](research/briefs/fly-focus-design-brief.md)… |
 | 65 | [5.27 record](sprints/phase-5/sprint-5.27-record.md) | 🟢 | Done 2026-12-18, #261: the recording rules, `/canopy:record`, `## Problems` with the guard rule, the Changelog archive past 25 (#224) |
 | 66 | [5.28 skills-any-repo](sprints/phase-5/sprint-5.28-skills-any-repo.md) | 🟢 | Done 2026-12-18, #265: the workflow rules any repo needs in the skills, a guard on their words, a task run by the skills alone in a Python repo (#164) |
+| 67 | [6.1 phone-watch](sprints/phase-6/sprint-6.1-phone-watch.md) | ⚪ | From the amended [phone brief](research/briefs/phone-design-brief.md): both Macs from the start, the reach trial first; ahead of 8.1 and 8.2 (maintainer, 2026-12-19). Planned 2026-12-19: the reach and one-app trials open it |
+| 68 | 6.2 phone-push | ⚪ | After 6.1. Not yet planned |
+| 69 | 6.3 phone-act | ⚪ | After 6.1; beside 6.2. Not yet planned |
+| 70 | 6.5 phone-views | ⚪ | After 6.3; then Phase 8. Not yet planned |
 
 ## Phases
 
@@ -542,12 +546,19 @@ workflow as a per-repo plugin, 5.4 the session API, in that order.
 
 ### 6 — Phone
 
-From the [phone brief](research/briefs/phone-design-brief.md): 6.1 phone-watch, 6.2 phone-push, 6.3 phone-act, 6.4
-phone-macs, in that order, after Phase 7, Fly, and before Phase 8, Projects (maintainer, 2026-12-19; Projects came first from
-2026-12-10): 6.3 then carries Fly's answers to the phone ([Fly brief](research/briefs/fly-design-brief.md), decision 7).
-Before 6.1 is planned, the brief is reviewed against Canopy as built and an interview settles its gaps; 6.4 is wanted:
-the maintainer drives two Macs, one at a time, from one phone. Its
-deferred items are in the brief's Deferred pile.
+From the [phone brief](research/briefs/phone-design-brief.md) as amended 2026-12-19 (its *Amendment of 2026-12-19*):
+6.1 phone-watch, 6.2 phone-push, 6.3 phone-act, 6.5 phone-views, in that order, after Phase 7, Fly, and before Phase 8,
+Projects (maintainer, 2026-12-19; Projects came first from 2026-12-10). Two Macs, used one at a time, are driven from
+one phone from 6.1 on, so 6.4 phone-macs folds into it (maintainer, 2026-12-19). Its deferred items are in the brief's
+Deferred piles.
+
+| Sprint | Status | Focus |
+|---|---|---|
+| [6.1 phone-watch](sprints/phase-6/sprint-6.1-phone-watch.md) | ⚪ | The reach trial on both Macs (Tailscale, then WireGuard for a Mac that can't join); the server in main, off by default; QR pairing and revocation per Mac; one app any Mac serves, holding every Mac; Fly's inbox and Canopy's chat read-only; an asleep Mac's snapshot greyed; indicator, kill switch, product rule, ADR 0028. Planned 2026-12-19 |
+| 6.2 phone-push | ⚪ | The two-Mac push trial; a push for a dialog, an ask to confirm and a batch's events, each Mac choosing whether it names the session; the Mac kept awake while a turn runs or a card waits. Not yet planned |
+| 6.3 phone-act | ⚪ | Fly's answers and prompts, Canopy's chat, asks, held and queued messages and a batch's start in any mode confirmed from the phone; a read-only terminal; *Activity*'s Window rows naming the device; ADRs 0021, 0025, 0026, 0027 amended. Not yet planned |
+| 6.4 phone-macs | ✖ | Folded into 6.1 (maintainer, 2026-12-19) |
+| 6.5 phone-views | ⚪ | Plans (with *Start* through the same confirm), Activity and Usage on the phone. Not yet planned |
 
 **Tasks**
 
@@ -738,6 +749,7 @@ Bug classes: a kind of fault that came back in more than one follow-up, each wit
 ## Changelog
 
 ### 2026-12-19 — T4-89's walk
+- reshape: the phone brief amended after Fly, leads and two Macs (A1 to A11); Phase 6's sprints 6.1, 6.2, 6.3 and 6.5 ⚪, 6.4 ✖ folded into 6.1; [6.1 phone-watch](sprints/phase-6/sprint-6.1-phone-watch.md) planned
 - add: the batch of 2026-12-19's retro (`docs/batches/2026-12-19.md`); its ageing rows: T5-148 (T5-147, T5-151), T1-20, T4-71 (T4-70), T5-141, T5-150, T7-55 (T5-149) and T1-21 scheduled for the next batch, T4-72, T4-73, T4-75, T4-76, T4-77, T4-78 and T5-146 to Deferred, T4-74 ✖; T5-169 in the class `mode-wording`
 - fix: T7-66 🟢, a prompt queued during a turn's reply gets its own *Activity* turn row; e1's `queued-prompt` check of the hooks' order (#300)
 - reshape: T7-65 🟢, Fly's grown tile capped at the overview's room and shown from its card's title, its answer pinned; T7-64 🟢 not reproduced (#298)

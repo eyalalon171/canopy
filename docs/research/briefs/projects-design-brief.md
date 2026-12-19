@@ -88,6 +88,8 @@
    Settled by the words (decision 2): the maintainer wanted the names decided before the buttons.
 8. **A new Phase 8 — Projects, after Phase 7 (Fly) and before Phase 6 (Phone)** (maintainer), in two sprints: the
    words first, then creating a project, whose dialogs then use the words.
+   *Amended 2026-12-19 (maintainer; the [phone brief](phone-design-brief.md)'s A11):* Phase 8 runs after Phase 6,
+   so 8.1's words cover the phone's text too.
 9. **The words are checked in a mockup at 8.1's opening** (maintainer): a static page of the sidebar, the *New
    session* dialog and *Changes*, with a switcher across the four sets of the interview (C, and A *Documents*, B
    *Drafts*, D *git, explained*), per `CLAUDE.md`'s rule for look questions.
