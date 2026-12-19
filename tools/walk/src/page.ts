@@ -15,15 +15,32 @@ import { validateWalk } from '../page/logic.ts';
 
 export const PAGE = resolve(import.meta.dirname, '..', 'page');
 
+/**
+ * `stripTypeScriptTypes` without Node's `ExperimentalWarning` for it, and only that one (T4-96): `pnpm walk` writes
+ * nothing to its output that a walk would filter out, since a `grep` after the watch held its lines back minutes.
+ */
+function stripTypes(code: string): string {
+  const emit = process.emitWarning.bind(process) as (w: string | Error, ...r: unknown[]) => void;
+  const saved = Object.getOwnPropertyDescriptor(process, 'emitWarning');
+  process.emitWarning = (warning: string | Error, ...rest: unknown[]) => {
+    const text = typeof warning === 'string' ? warning : warning.message;
+    if (!text.includes('stripTypeScriptTypes')) emit(warning, ...rest);
+  };
+  try {
+    return stripTypeScriptTypes(code, { mode: 'strip' });
+  } finally {
+    if (saved === undefined) Reflect.deleteProperty(process, 'emitWarning');
+    else Object.defineProperty(process, 'emitWarning', saved);
+  }
+}
+
 /** The page's files from `steps` (a `steps.json`'s text) into `out`; throws with every error in the steps. */
 export function buildPage(steps: string, out: string): string[] {
   const { walk, errors } = validateWalk(JSON.parse(steps) as unknown);
   if (walk === undefined) throw new Error(`steps.json: ${errors.join('; ')}`);
   mkdirSync(out, { recursive: true });
   copyFileSync(join(PAGE, 'index.html'), join(out, 'index.html'));
-  const logic = stripTypeScriptTypes(readFileSync(join(PAGE, 'logic.ts'), 'utf8'), {
-    mode: 'strip',
-  });
+  const logic = stripTypes(readFileSync(join(PAGE, 'logic.ts'), 'utf8'));
   writeFileSync(join(out, 'logic.js'), logic);
   writeFileSync(join(out, 'steps.json'), `${JSON.stringify(walk, null, 2)}\n`);
   return ['index.html', 'logic.js', 'steps.json'];
