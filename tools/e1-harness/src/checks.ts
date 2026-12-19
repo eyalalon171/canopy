@@ -116,6 +116,8 @@ export const SCENARIOS = [
   'worktree-rules',
   // T5-143 (T5-67): a first command typed in pieces after a failed or skipped setup, read from the input box. No tokens.
   'prompt-typed',
+  // T7-66: a prompt typed while a turn runs, queued by Claude Code and run after it. Two short turns.
+  'queued-prompt',
 ] as const;
 export type Scenario = (typeof SCENARIOS)[number];
 
@@ -2585,7 +2587,94 @@ export const CHECKS: readonly Check[] = [
     why: "When a worktree's setup script fails or is skipped, an ask's first command is typed into Claude's input for the user to send: typed in 128-character pieces, an 8 KiB prompt must show whole as the user's own text, never as a paste, and nothing may submit it.",
     score: scorePromptTyped,
   },
+  // T7-66 (T4-89's walk, step E1): a prompt typed while a turn runs, for *Activity*'s turn rows (`turns.ts`).
+  {
+    name: 'queued-prompt',
+    scenario: 'queued-prompt',
+    source: 'T7-66, sprint 5.19 (P2), ADR 0025',
+    why: "*Activity*'s turns come from the hooks alone: a prompt typed during a tool call joins that turn, and one typed while it only replies runs after it, with a `Stop` of its own and no `UserPromptSubmit` of its own.",
+    score: scoreQueuedPrompt,
+  },
 ];
+
+/**
+ * `queued-prompt` (T7-66): the hooks of a prompt typed during a turn's tool call, then during a turn's reply. A run that
+ * typed it too late (the tool done, or the reply), so it wasn't queued, is a WARN: the race wasn't met.
+ */
+function scoreQueuedPrompt(rec: ScenarioRecording): Assertion[] {
+  const id = (e: ReceivedEvent | undefined): unknown =>
+    (e?.payload as { prompt_id?: unknown } | undefined)?.prompt_id;
+  const reply = (e: ReceivedEvent | undefined): string => {
+    const message = (e?.payload as { last_assistant_message?: unknown } | undefined)
+      ?.last_assistant_message;
+    return typeof message === 'string' ? message : '';
+  };
+  const ids = (list: readonly (ReceivedEvent | undefined)[]) =>
+    list.map((e) => short(e === undefined ? undefined : String(id(e)))).join(', ');
+  /** The race met or not: an assertion of a part whose prompt wasn't queued is a WARN. */
+  const graded = (met: boolean, what: string, pass: boolean, measured: string): Assertion =>
+    met ? ok(what, pass, measured) : { what, verdict: 'WARN', measured: `not queued; ${measured}` };
+  const part = (from: number, to: number, word: string) => {
+    const all = hooks(rec, from, to);
+    const prompts = all.filter((e) => e.payload.hook_event_name === 'UserPromptSubmit');
+    const stops = all.filter((e) => e.payload.hook_event_name === 'Stop');
+    return {
+      turn: prompts[0],
+      queued: prompts.find((e) => (e.payload.prompt ?? '').startsWith('After that')),
+      stops,
+      posts: all.filter((e) => e.payload.hook_event_name === 'PostToolUse'),
+      answered: (e: ReceivedEvent | undefined) => new RegExp(`\\b${word}\\b`, 'i').test(reply(e)),
+      replied: `${String(stops.length)} Stop(s), ids ${ids(stops)}, last reply ${JSON.stringify(reply(stops.at(-1)).slice(0, 20))}`,
+    };
+  };
+
+  // During a tool call: queued when its submit came before the tool's result.
+  const tool = part(num(rec, 'tool.typedAt'), num(rec, 'reply.typedAt'), 'two');
+  const toolPost = tool.posts[0];
+  const toolMet =
+    tool.queued !== undefined && toolPost !== undefined && tool.queued.at < toolPost.at;
+  // During a reply: queued when its submit came before the turn's `Stop`.
+  const text = part(num(rec, 'reply.typedAt'), num(rec, 'endAt'), 'three');
+  const [first, second] = text.stops;
+  const textMet = text.queued !== undefined && first !== undefined && text.queued.at < first.at;
+  const between =
+    first === undefined || second === undefined
+      ? []
+      : hooks(rec, first.at + 1, second.at, named('UserPromptSubmit'));
+  return [
+    graded(
+      toolMet,
+      "during a tool call: the typed prompt is submitted at once, with the running turn's `prompt_id`, before the tool's `PostToolUse`",
+      id(tool.queued) === id(tool.turn),
+      `submit ids ${ids([tool.turn, tool.queued])}`,
+    ),
+    graded(
+      toolMet,
+      "…and joins that turn: its one `Stop`, with the turn's `prompt_id`, answers it",
+      tool.stops.length === 1 &&
+        id(tool.stops[0]) === id(tool.turn) &&
+        tool.answered(tool.stops[0]),
+      tool.replied,
+    ),
+    graded(
+      textMet,
+      "during a reply with no tools: the typed prompt is submitted at once, with the running turn's `prompt_id`",
+      id(text.queued) === id(text.turn) && text.posts.length === 0,
+      `submit ids ${ids([text.turn, text.queued])}, ${String(text.posts.length)} tool result(s)`,
+    ),
+    graded(
+      textMet,
+      "…and runs after it: the turn's `Stop`, then a `Stop` with a `prompt_id` of its own and no `UserPromptSubmit` before it, answering it",
+      text.stops.length === 2 &&
+        id(first) === id(text.turn) &&
+        id(second) !== undefined &&
+        id(second) !== id(text.turn) &&
+        between.length === 0 &&
+        text.answered(second),
+      `${text.replied}; ${String(between.length)} submit(s) between`,
+    ),
+  ];
+}
 
 /**
  * `prompt-typed` (T5-143): the typed form shows whole, as text, unsent. The same prompt in one write must still be

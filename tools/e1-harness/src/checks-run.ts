@@ -1686,6 +1686,9 @@ const DRIVES: Record<Scenario, Drive> = {
   // T5-143: a first command typed, not sent, after a failed or skipped setup. No prompt, no tokens.
   'prompt-typed': promptTypedDrive,
 
+  // T7-66: a prompt typed while a turn runs, which Claude Code queues: during a tool call, and during a reply.
+  'queued-prompt': queuedPromptDrive,
+
   /**
    * Which `env` a session runs with when its launch environment and the folder's two settings files set the same
    * keys (T2-26 trial on 2.1.340). Its status line, run at start, first writes what it got; no prompt, no tokens.
@@ -3639,4 +3642,59 @@ function shownWhole(screen: string, text: string): string {
   let n = 0;
   while (n < want.length && shown[head + n] === want[n]) n += 1;
   return `${String(n)} of ${String(want.length)} characters from the head, then ${JSON.stringify(shown.slice(head + n, head + n + 40))}`;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// T7-66 (T4-89's walk, step E1): a prompt typed while a turn runs, which Claude Code shows queued and runs after. Once
+// during a turn's tool call, and once during a turn with no tools, as it replies. In `check-background`'s folder, trusted
+// already, the tool's command allowed by the scenario's own `--settings`, so no dialog takes the typed keys.
+
+const QUEUED_COMMAND = 'sleep 6 && echo e1-queued';
+
+async function queuedPromptDrive(d: Driver): Promise<void> {
+  d.writeSettings({}, (settings) => {
+    settings['permissions'] = { allow: [`Bash(${QUEUED_COMMAND})`] };
+  });
+  const folder = join(dirname(d.cwd), 'check-background');
+  mkdirSync(folder, { recursive: true });
+  const id = randomUUID();
+  d.mark('id', id);
+  const launchedAt = now();
+  const session = d.launch(['--session-id', id], 'A', {}, folder);
+  d.mark('pid', session.pid);
+  await d.ready(session, launchedAt, id);
+  const stopSaying = (word: string) => (p: HookPayload) =>
+    p.hook_event_name === 'Stop' &&
+    new RegExp(`\\b${word}\\b`, 'i').test(
+      ((m) => (typeof m === 'string' ? m : ''))(
+        (p as { last_assistant_message?: unknown }).last_assistant_message,
+      ),
+    );
+
+  // During a tool call: typed once the command's `PreToolUse` came, while it sleeps.
+  const toolAt = now();
+  d.mark('tool.typedAt', toolAt);
+  await session.type(
+    `Use the Bash tool to run \`${QUEUED_COMMAND}\`. Use no other tools. Reply with just the word one.`,
+  );
+  await d.hook((p) => p.hook_event_name === 'PreToolUse' && p.tool_name === 'Bash', toolAt);
+  await delay(1500);
+  d.mark('tool.queuedAt', now());
+  await session.type('After that, answer only: two.');
+  const twoStop = await d.hook(stopSaying('two'), toolAt);
+  d.mark('tool.endAt', twoStop.at);
+  await delay(3000);
+
+  // During a reply with no tools: typed 0.6 s after the turn's `UserPromptSubmit`, as it writes.
+  const replyAt = now();
+  d.mark('reply.typedAt', replyAt);
+  await session.type('Count from 1 to 600, one number per line, with no other text. Use no tools.');
+  const submitted = await d.hook((p) => p.hook_event_name === 'UserPromptSubmit', replyAt);
+  await delay(Math.max(0, submitted.at + 600 - now()));
+  d.mark('reply.queuedAt', now());
+  await session.type('After that, answer only: three.');
+  const threeStop = await d.hook(stopSaying('three'), replyAt);
+  d.mark('reply.endAt', threeStop.at);
+  await delay(3000);
+  await d.exit(session);
 }
