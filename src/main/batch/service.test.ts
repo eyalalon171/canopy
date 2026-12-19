@@ -15,10 +15,12 @@ import {
   leadLine,
   leadMovedNotice,
   leadNotice,
+  NOTICE_MAX,
   type BatchMember,
 } from './service';
 import type { KeptBranch } from './store';
 import type { TrainCar } from './train';
+import { ISSUES_OFF_NOTICE, MERGE_ISSUES_OFF } from '../issues/setting'; // T5-163, T5-165
 
 const paths = useTempRepo();
 
@@ -41,6 +43,8 @@ interface Fixture {
   failNotices?: boolean;
   /** Sprint 7.4 (P7): merges one car for the lead's `merge`, as the user's CLI would. */
   mergeCar?: (car: TrainCar) => Promise<{ ok: true } | { ok: false; reason: string }>;
+  /** T5-163: the repo's *Issues*, as main reads it: on unless false. */
+  issuesOn?: boolean;
 }
 
 /** The repo with a bare `origin` holding `main`, and worktrees on two task branches cut from it. */
@@ -88,6 +92,7 @@ function setUp(kept: readonly KeptBranch[] = []): Fixture {
       run: gitExit, // sprint 5.18
       mergeCar: (_repo, car) =>
         fixture.mergeCar?.(car) ?? Promise.resolve({ ok: false, reason: 'no CLI' }), // 7.4, P7
+      issuesOn: () => Promise.resolve(fixture.issuesOn !== false), // T5-163
     },
     kept,
   );
@@ -2766,6 +2771,7 @@ describe('BatchService merge (sprint 7.4, P7)', () => {
     expect(told(f, 's-main').at(-1)).toBe(
       `Train passed on \`${commit.slice(0, 7)}\`: call \`merge\` with no question: Canopy merges T1-1, T1-2 in that order, with \`git fetch origin\` after each, and its outcome comes as a notice.`,
     );
+    expect(told(f, 's-main')).not.toContain(ISSUES_OFF_NOTICE); // T5-163: Issues is on here
     const order: string[] = [];
     f.mergeCar = (car) => {
       order.push(car.branch);
@@ -2833,6 +2839,19 @@ describe('BatchService merge (sprint 7.4, P7)', () => {
     expect(f.notes.at(-1)).toMatch(/^The lead's merge \(full-auto\): Merge stopped at T1-2/);
   });
 
+  // T5-163: with the repo's Issues off, `merge` would stop at its first car: the lead hears so just before the passed
+  // notice, which keeps its words; with it on, nothing of it (the test above).
+  it('tells a full-auto lead the repo’s Issues is off just before its train’s passed notice (T5-163)', async () => {
+    const f = await setUpTrain();
+    f.issuesOn = false;
+    const commit = await passedTrain(f);
+    expect(told(f, 's-main').slice(-2)).toEqual([
+      "Canopy's own Issues setting for this repo is off (Settings → the repo, in Canopy; not GitHub's or GitLab's): `merge` would stop at its first pull request. Ask the user to turn it on first.",
+      `Train passed on \`${commit.slice(0, 7)}\`: call \`merge\` with no question: Canopy merges T1-1, T1-2 in that order, with \`git fetch origin\` after each, and its outcome comes as a notice.`,
+    ]);
+    expect(ISSUES_OFF_NOTICE.length).toBeLessThanOrEqual(NOTICE_MAX); // sent whole, never cut
+  });
+
   it('merges nothing more once the user set the batch to manual', async () => {
     const g = await setUpTrain();
     await passedTrain(g);
@@ -2856,17 +2875,15 @@ describe('BatchService merge (sprint 7.4, P7)', () => {
     await passedTrain(f);
     let issues = false;
     f.mergeCar = (car) => {
-      if (!issues)
-        return Promise.resolve({
-          ok: false,
-          reason: "the repo's Issues setting is off, so Canopy runs no `gh` or `glab` for it",
-        });
+      if (!issues) return Promise.resolve({ ok: false, reason: MERGE_ISSUES_OFF });
       mergeInOrder([car.branch]);
       return Promise.resolve({ ok: true });
     };
     await f.service.mergeTrain(paths.repo, 's-main');
     await settled(f);
-    expect(told(f, 's-main').at(-1)).toMatch(/^Merge stopped at T1-1: the repo's Issues setting/);
+    expect(told(f, 's-main').at(-1)).toBe(
+      "Merge stopped at T1-1: Canopy's own Issues setting for this repo (in Canopy's window: Settings → the repo → Issues; not GitHub's or GitLab's issues) is off, so Canopy runs no `gh` or `glab` for it. Nothing after it was merged; tell the user.",
+    );
     expect(f.service.modeOf(paths.repo)).toBe('full-auto');
 
     issues = true; // the user turned Issues on

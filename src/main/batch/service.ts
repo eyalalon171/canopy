@@ -38,6 +38,7 @@ import {
 import type { KeptBranch, KeptTrain } from './store';
 import { buildTrain, dropTrainRef, treeCheck, type GitRun, type TrainCar } from './train';
 import type { BatchMode, Mode } from '../../shared/modes'; // sprint 7.4
+import { ISSUES_OFF_NOTICE } from '../issues/setting'; // T5-163
 
 /**
  * What a session reports with `gate`: a run starting, its outcome, or (sprint 5.22, P7) a *running* report withdrawn,
@@ -94,6 +95,11 @@ export interface BatchWorld {
    * lead's `merge`; undefined where Canopy can't merge.
    */
   mergeCar?(repoPath: string, car: TrainCar): Promise<{ ok: true } | { ok: false; reason: string }>;
+  /**
+   * T5-163: whether the repo's *Issues* is on, which `mergeCar` needs, for a full-auto lead's *passed* notice;
+   * undefined where Canopy can't tell, and the notice says nothing of it.
+   */
+  issuesOn?(repoPath: string): Promise<boolean>;
 }
 
 /** How a repo's lead changed, for its *Activity* line: the card's menu, the session's own start ask, or *No lead*. */
@@ -2633,6 +2639,10 @@ export class BatchService {
     await this.check(repoPath);
     const state = this.#trainState(train);
     if (state === 'passed') {
+      // T5-163: the `merge` a full-auto lead is told to call would stop at once with the repo's Issues off, which
+      // the lead hears first, in a notice of its own: the passed one names the order, and both fit no single notice.
+      if (train.mode === 'full-auto' && (await this.world.issuesOn?.(repoPath)) === false)
+        await this.#tellLead(train, `issues-off:${commit}`, ISSUES_OFF_NOTICE);
       await this.#tellLead(
         train,
         `passed:${commit}`,

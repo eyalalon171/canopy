@@ -14,7 +14,8 @@ import {
   type RowAction,
 } from '../asks/list';
 import type { SemiAutoScope } from '../batch/service'; // sprint 7.6
-import { mergeIssuesLine, runSemiAuto } from './semi-auto'; // sprint 7.6; T5-155
+import { runSemiAuto } from './semi-auto'; // sprint 7.6
+import { ISSUES_SETTING_SHOWN, mergeIssuesLine } from '../issues/setting'; // T5-155; T5-165
 import {
   FULL_AUTO_CHOICE,
   MODE_LABELS,
@@ -484,9 +485,11 @@ function withModeTick(
   };
 }
 
-/** T5-155: the mode menu's plain line when the repo's *Issues* is off, shown under it in full-auto. */
-export const ISSUES_OFF_BAND =
-  'This repo’s Issues setting is off, so a full-auto merge would stop at its first pull request: turn Issues on in the repo’s settings before the merge, or choose semi-auto.';
+/**
+ * T5-155: the mode menu's plain line when the repo's *Issues* is off, shown under it in full-auto; T5-165: naming it as
+ * Canopy's own.
+ */
+export const ISSUES_OFF_BAND = `${ISSUES_SETTING_SHOWN} is off, so a full-auto merge would stop at its first pull request: turn it on there before the merge, or choose semi-auto.`;
 
 /**
  * What the lead is told of its batch's mode once the user confirmed its start (sprint 7.6, P3; 7.4: full-auto): the

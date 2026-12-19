@@ -599,8 +599,8 @@ describe('batch in a full-auto batch names the Issues its merge needs (T5-155)',
         value: {
           mode: 'full-auto',
           merge: issues
-            ? "A full-auto merge runs through the user's gh or glab, which needs the repo's Issues setting on: it is on."
-            : "The repo's Issues setting is off, so a full-auto `merge` would stop at its first pull request: ask the user to turn it on in the repo's settings before the merge.",
+            ? "A full-auto merge runs through the user's gh or glab, which needs Canopy's own Issues setting for this repo (in Canopy's window: Settings → the repo → Issues; not GitHub's or GitLab's issues) on: it is on."
+            : "Canopy's own Issues setting for this repo (in Canopy's window: Settings → the repo → Issues; not GitHub's or GitLab's issues) is off, so a full-auto `merge` would stop at its first pull request: ask the user to turn it on there before the merge.",
         },
       });
     });

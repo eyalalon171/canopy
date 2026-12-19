@@ -827,8 +827,10 @@ describe('modes (sprint 7.6)', () => {
     expect(said).toContain("Your batch is full-auto, by the user's choice");
     expect(said).toContain('call `merge` with no question');
     expect(said).toContain('`propose`');
-    // T5-155: the repo's Issues is off, and the lead hears its merge would stop.
-    expect(said).toContain("The repo's Issues setting is off, so a full-auto `merge` would stop");
+    // T5-155: the repo's Issues is off, and the lead hears its merge would stop; T5-165: of Canopy's own setting.
+    expect(said).toContain(
+      "Canopy's own Issues setting for this repo (in Canopy's window: Settings → the repo → Issues; not GitHub's or GitLab's issues) is off, so a full-auto `merge` would stop at its first pull request: ask the user to turn it on there before the merge.",
+    );
   });
 
   // T5-155 (decided by the maintainer): the start's menu and its outcome say a full-auto merge needs Issues on.
@@ -844,13 +846,15 @@ describe('modes (sprint 7.6)', () => {
     expect(ask.band?.issuesOff).toBeUndefined(); // on: no warning
     expect(
       ask.band?.rows.find((r) => r.modes.length === 1 && r.text.includes('merges'))?.text,
-    ).toBe('merges the passed train, in order, with merge commits (needs the repo’s Issues on)');
+    ).toBe(
+      'merges the passed train, in order, with merge commits (needs Canopy’s Issues setting on for this repo)',
+    );
     await asks.confirm(ask.id, ['row-1', SEMI_AUTO_CHOICE, FULL_AUTO_CHOICE]);
     expect(notices.at(-1)?.[1]).toContain(
-      "A full-auto merge runs through the user's gh or glab, which needs the repo's Issues setting on: it is on.",
+      "A full-auto merge runs through the user's gh or glab, which needs Canopy's own Issues setting for this repo (in Canopy's window: Settings → the repo → Issues; not GitHub's or GitLab's issues) on: it is on.",
     );
     expect(ISSUES_OFF_BAND).toBe(
-      'This repo’s Issues setting is off, so a full-auto merge would stop at its first pull request: turn Issues on in the repo’s settings before the merge, or choose semi-auto.',
+      'Canopy’s Issues setting for this repo (Settings → the repo) is off, so a full-auto merge would stop at its first pull request: turn it on there before the merge, or choose semi-auto.',
     );
   });
 
