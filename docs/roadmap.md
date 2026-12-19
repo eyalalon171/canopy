@@ -93,7 +93,7 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | 64 | [7.8 fly-focus](sprints/phase-7/sprint-7.8-fly-focus.md) | 🟢 | From the [Fly focus brief](research/briefs/fly-focus-design-brief.md)… |
 | 65 | [5.27 record](sprints/phase-5/sprint-5.27-record.md) | 🟢 | Done 2026-12-18, #261: the recording rules, `/canopy:record`, `## Problems` with the guard rule, the Changelog archive past 25 (#224) |
 | 66 | [5.28 skills-any-repo](sprints/phase-5/sprint-5.28-skills-any-repo.md) | 🟢 | Done 2026-12-18, #265: the workflow rules any repo needs in the skills, a guard on their words, a task run by the skills alone in a Python repo (#164) |
-| 67 | 6.1 phone-watch | ⚪ | From the amended [phone brief](research/briefs/phone-design-brief.md): both Macs from the start, the reach trial first; ahead of 8.1 and 8.2 (maintainer, 2026-12-19). Not yet planned |
+| 67 | [6.1 phone-watch](sprints/phase-6/sprint-6.1-phone-watch.md) | ⚪ | From the amended [phone brief](research/briefs/phone-design-brief.md): both Macs from the start, the reach trial first; ahead of 8.1 and 8.2 (maintainer, 2026-12-19). Planned 2026-12-19: the reach and one-app trials open it |
 | 68 | 6.2 phone-push | ⚪ | After 6.1. Not yet planned |
 | 69 | 6.3 phone-act | ⚪ | After 6.1; beside 6.2. Not yet planned |
 | 70 | 6.5 phone-views | ⚪ | After 6.3; then Phase 8. Not yet planned |
@@ -554,7 +554,7 @@ Deferred piles.
 
 | Sprint | Status | Focus |
 |---|---|---|
-| 6.1 phone-watch | ⚪ | The reach trial on both Macs (Tailscale, then WireGuard for a Mac that can't join); the server in main, off by default; QR pairing and revocation per Mac; one app any Mac serves, holding every Mac; Fly's inbox and Canopy's chat read-only; an asleep Mac's snapshot greyed; indicator, kill switch, product rule, ADR. Not yet planned |
+| [6.1 phone-watch](sprints/phase-6/sprint-6.1-phone-watch.md) | ⚪ | The reach trial on both Macs (Tailscale, then WireGuard for a Mac that can't join); the server in main, off by default; QR pairing and revocation per Mac; one app any Mac serves, holding every Mac; Fly's inbox and Canopy's chat read-only; an asleep Mac's snapshot greyed; indicator, kill switch, product rule, ADR 0028. Planned 2026-12-19 |
 | 6.2 phone-push | ⚪ | The two-Mac push trial; a push for a dialog, an ask to confirm and a batch's events, each Mac choosing whether it names the session; the Mac kept awake while a turn runs or a card waits. Not yet planned |
 | 6.3 phone-act | ⚪ | Fly's answers and prompts, Canopy's chat, asks, held and queued messages and a batch's start in any mode confirmed from the phone; a read-only terminal; *Activity*'s Window rows naming the device; ADRs 0021, 0025, 0026, 0027 amended. Not yet planned |
 | 6.4 phone-macs | ✖ | Folded into 6.1 (maintainer, 2026-12-19) |
@@ -749,7 +749,7 @@ Bug classes: a kind of fault that came back in more than one follow-up, each wit
 ## Changelog
 
 ### 2026-12-19 — T4-89's walk
-- reshape: the phone brief amended after Fly, leads and two Macs (A1 to A11); Phase 6's sprints 6.1, 6.2, 6.3 and 6.5 ⚪, 6.4 ✖ folded into 6.1
+- reshape: the phone brief amended after Fly, leads and two Macs (A1 to A11); Phase 6's sprints 6.1, 6.2, 6.3 and 6.5 ⚪, 6.4 ✖ folded into 6.1; [6.1 phone-watch](sprints/phase-6/sprint-6.1-phone-watch.md) planned
 - add: the batch of 2026-12-19's retro (`docs/batches/2026-12-19.md`); its ageing rows: T5-148 (T5-147, T5-151), T1-20, T4-71 (T4-70), T5-141, T5-150, T7-55 (T5-149) and T1-21 scheduled for the next batch, T4-72, T4-73, T4-75, T4-76, T4-77, T4-78 and T5-146 to Deferred, T4-74 ✖; T5-169 in the class `mode-wording`
 - fix: T7-66 🟢, a prompt queued during a turn's reply gets its own *Activity* turn row; e1's `queued-prompt` check of the hooks' order (#300)
 - reshape: T7-65 🟢, Fly's grown tile capped at the overview's room and shown from its card's title, its answer pinned; T7-64 🟢 not reproduced (#298)
