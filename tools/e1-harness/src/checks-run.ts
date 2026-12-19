@@ -3666,7 +3666,9 @@ async function queuedPromptDrive(d: Driver): Promise<void> {
   const stopSaying = (word: string) => (p: HookPayload) =>
     p.hook_event_name === 'Stop' &&
     new RegExp(`\\b${word}\\b`, 'i').test(
-      String((p as { last_assistant_message?: unknown }).last_assistant_message ?? ''),
+      ((m) => (typeof m === 'string' ? m : ''))(
+        (p as { last_assistant_message?: unknown }).last_assistant_message,
+      ),
     );
 
   // During a tool call: typed once the command's `PreToolUse` came, while it sleeps.

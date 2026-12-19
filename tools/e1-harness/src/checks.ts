@@ -2604,11 +2604,11 @@ export const CHECKS: readonly Check[] = [
 function scoreQueuedPrompt(rec: ScenarioRecording): Assertion[] {
   const id = (e: ReceivedEvent | undefined): unknown =>
     (e?.payload as { prompt_id?: unknown } | undefined)?.prompt_id;
-  const reply = (e: ReceivedEvent | undefined): string =>
-    String(
-      (e?.payload as { last_assistant_message?: unknown } | undefined)?.last_assistant_message ??
-        '',
-    );
+  const reply = (e: ReceivedEvent | undefined): string => {
+    const message = (e?.payload as { last_assistant_message?: unknown } | undefined)
+      ?.last_assistant_message;
+    return typeof message === 'string' ? message : '';
+  };
   const ids = (list: readonly (ReceivedEvent | undefined)[]) =>
     list.map((e) => short(e === undefined ? undefined : String(id(e)))).join(', ');
   /** The race met or not: an assertion of a part whose prompt wasn't queued is a WARN. */

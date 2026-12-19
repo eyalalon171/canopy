@@ -2201,10 +2201,9 @@ describe('queued-prompt (T7-66)', () => {
     // The first run's reply part: its submit after the turn's `Stop`.
     const late = recordingOf('queued-prompt', (f) => {
       const [first] = replyStops(f);
-      const queued = f.events.find((e) => e.payload.prompt === 'After that, answer only: three.');
-      if (first === undefined || queued === undefined) throw new Error('no reply part');
-      queued.at = first.at + 1;
-      return f;
+      const queued = (e: ReceivedEvent) => e.payload.prompt === 'After that, answer only: three.';
+      if (first === undefined || !f.events.some(queued)) throw new Error('no reply part');
+      return { ...f, events: f.events.map((e) => (queued(e) ? { ...e, at: first.at + 1 } : e)) };
     });
     expect(graded(late)).toEqual(['PASS', 'PASS', 'WARN', 'WARN']);
   });
