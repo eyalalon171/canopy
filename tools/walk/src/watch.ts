@@ -14,6 +14,8 @@
  *
  * Nothing from outside the data folder's sessions and repos is printed, and every prompt, reply or text is cut to 120
  * characters on one line. It reads, and writes nothing; its `git` reads take no lock (`GIT_OPTIONAL_LOCKS=0`).
+ * Each line is printed as its poll finds it: the Monitor runs it with no filter after it (T4-96: in Claude Code's
+ * shell a `grep --line-buffered` after it held each burst's last line until the next came, minutes late).
  *
  * With `--steps`, a line that a step's `check` matches is followed by a `step` line: `step 14 (s14) passes?` for the
  * page's next open step from `--from`, which Claude confirms on the page. The page's marks come from `--marks`, a file
@@ -182,7 +184,34 @@ export function flatten(
   return out;
 }
 
-/** A line for each field of `batch.json` that was added, changed or removed. */
+/**
+ * A flattened path's own prefixes, shortest first, each ending before a `[` or `.` outside brackets: `a[x.y].b` gives
+ * `a` and `a[x.y]`. A key in brackets (a branch, `sprint-5.18-…`) keeps its dots; git refuses `[` in a branch name.
+ */
+function prefixes(path: string): string[] {
+  const out: string[] = [];
+  let depth = 0;
+  for (let i = 0; i < path.length; i++) {
+    const c = path[i];
+    if (depth === 0 && (c === '[' || c === '.') && i > 0) out.push(path.slice(0, i));
+    if (c === '[') depth++;
+    else if (c === ']') depth = Math.max(0, depth - 1);
+  }
+  return out;
+}
+
+/** Whether `path`, or a field under it, is in `paths`. */
+function holds(paths: ReadonlyMap<string, string>, path: string): boolean {
+  if (paths.has(path)) return true;
+  for (const k of paths.keys())
+    if (k.startsWith(`${path}[`) || k.startsWith(`${path}.`)) return true;
+  return false;
+}
+
+/**
+ * A line for each field of `batch.json` that was added, changed or removed; an entry or key that went whole is one
+ * `removed` line (T4-90: a branch that left the batch printed each of its fields).
+ */
 export function batchLines(before: unknown, after: unknown): string[] {
   const was = flatten(before);
   const now = flatten(after);
@@ -192,11 +221,15 @@ export function batchLines(before: unknown, after: unknown): string[] {
     if (old === undefined) lines.push(`batch ${path} = ${cut(v)}`);
     else if (old !== v) lines.push(`batch ${path} ${cut(old, 50)} → ${cut(v)}`);
   }
+  const gone = new Set<string>();
   for (const [path, v] of was) {
     if (now.has(path)) continue;
     // T4-82: a list that gained its first item had `path = []`; its items print as added, and the list isn't gone.
-    if (v === '[]' && [...now.keys()].some((k) => k.startsWith(`${path}[`))) continue;
-    lines.push(`batch ${path} removed`);
+    if (v === '[]' && holds(now, path)) continue;
+    const whole = [...prefixes(path), path].find((p) => !holds(now, p)) ?? path;
+    if (gone.has(whole)) continue;
+    gone.add(whole);
+    lines.push(`batch ${whole} removed`);
   }
   return lines;
 }

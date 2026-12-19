@@ -197,6 +197,28 @@ describe('pnpm walk watch (P3)', () => {
     );
   });
 
+  it('prints one line for a branch entry that left batch.json, not one per field (T4-90)', () => {
+    // The kept batch.json of T4-89's walk after its batch ended: no branches, and no trains key.
+    expect(batchLines(gaps.batchAfter, { version: 1, branches: [] })).toEqual([
+      'batch branches = []',
+      'batch branches[task-t1-5-char-count-text-the-number] removed',
+      'batch trains removed',
+    ]);
+    // A key in brackets keeps its dots: a sprint branch's entry is still one line.
+    const sprint = {
+      branches: [{ branch: 'sprint-5.18-train', after: [], told: ['a'] }, { branch: 'b' }],
+    };
+    expect(batchLines(sprint, { branches: [{ branch: 'b' }] })).toEqual([
+      'batch branches[sprint-5.18-train] removed',
+    ]);
+    // A field that went from an entry that stayed is still its own line.
+    expect(
+      batchLines(sprint, {
+        branches: [{ branch: 'sprint-5.18-train', after: [] }, { branch: 'b' }],
+      }),
+    ).toEqual(['batch branches[sprint-5.18-train].told removed']);
+  });
+
   it('prints a turn row appended again only when a field its line shows changed (T4-82 d)', () => {
     writeFileSync(join(data, 'activity', '2026-12-18.jsonl'), '');
     const watcher = new Watcher(data, { projects, git: noGit });

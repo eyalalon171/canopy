@@ -1,4 +1,5 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -120,6 +121,19 @@ describe('pnpm walk page', () => {
       status: 'skip',
       by: 'user',
     });
+  });
+
+  it('writes no warning of its own, so a walk puts no filter after `pnpm walk` (T4-96)', () => {
+    out = mkdtempSync(join(tmpdir(), 'walk-page-'));
+    writeFileSync(join(out, 'in.json'), JSON.stringify(walk));
+    const run = spawnSync(
+      process.execPath,
+      [join(import.meta.dirname, 'walk.ts'), 'page', join(out, 'in.json'), join(out, 'page')],
+      { encoding: 'utf8' },
+    );
+    expect(run.status).toBe(0);
+    // Node's own `ExperimentalWarning` for `stripTypeScriptTypes` was the walk's one reason for a `grep`.
+    expect(run.stderr).toBe('');
   });
 
   it('refuses steps with errors', () => {
