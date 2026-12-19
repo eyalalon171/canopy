@@ -99,7 +99,8 @@ export const SCENARIOS = [
   'permission-mode',
   // Sprint 7.1: what Fly's cards and feed read, from a permission prompt, a question and the task tools' hooks.
   'fly-dialogs',
-  // T7-6: a plan approval, its plan file saved in the session's folder by `plansDirectory` in its own `--settings`.
+  // T7-6: a plan approval, its plan file saved in the session's folder by `plansDirectory` in its own `--settings`;
+  // in *Manual* put in plan mode with Shift+Tab, as `fly-approve`'s (T7-29).
   'fly-plan',
   // Sprint 7.2: Fly's answers, the shipped way: the answering hook, Canopy's listener, the adapter's replies and send.
   'fly-answer',
@@ -1435,7 +1436,7 @@ export const CHECKS: readonly Check[] = [
   {
     name: 'gh-telemetry-off',
     scenario: 'gh-telemetry',
-    source: 'ADR 0020, T5-56, T5-66',
+    source: 'ADR 0020, T5-56, T5-66, T5-97',
     why: 'Canopy runs the user’s `gh` with telemetry off, so nothing leaves the machine that the user didn’t ask for.',
     score: (rec) => ghTelemetryAssertions(rec),
   },
@@ -2314,7 +2315,7 @@ export const CHECKS: readonly Check[] = [
   {
     name: 'fly-plan',
     scenario: 'fly-plan',
-    source: 'sprint 7.1 (P2 (d)), T7-6, ADR 0003',
+    source: 'sprint 7.1 (P2 (d)), T7-6, T7-29, ADR 0003',
     why: "Fly's plan card shows the plan from `ExitPlanMode`'s `PermissionRequest`; the check's own plan file stays in its folder, never the user's `~/.claude/plans/`.",
     score: (rec) => {
       const turn = hooks(rec, num(rec, 'planAt'), num(rec, 'planStopAt') + 1);
@@ -2330,6 +2331,7 @@ export const CHECKS: readonly Check[] = [
       const userPlans = num(rec, 'userPlansAdded');
       const keys = JSON.parse(str(rec, 'keysAdded')) as string[];
       return [
+        manualToPlan(rec, 'footers'),
         ok(
           'the adapter reads the `PermissionRequest` as a plan card with its text',
           request?.kind === 'plan' && request.plan.trim().length > 0,
@@ -2440,7 +2442,7 @@ export const CHECKS: readonly Check[] = [
   {
     name: 'fly-answer-plan',
     scenario: 'fly-answer',
-    source: 'sprint 7.2 (P1 (c), P6)',
+    source: 'sprint 7.2 (P1 (c), P6), T7-29',
     why: "Fly's *Keep planning* sends the plan back with the user's words, and *Approve, and accept edits* ends plan mode in `acceptEdits` for the session, so the plan's edit runs with no request.",
     score: (rec) => {
       const stop = hooks(
@@ -2452,6 +2454,7 @@ export const CHECKS: readonly Check[] = [
       const mode = stop === undefined ? undefined : payloadOf(stop)['permission_mode'];
       const asked = JSON.parse(str(rec, 'askedAfterApproval')) as string[];
       return [
+        manualToPlan(rec, 'footersB'),
         ok(
           'the feedback brought a new plan, which took it in',
           str(rec, 'replanHasFeedback') === 'yes',
@@ -2618,6 +2621,19 @@ function scorePromptTyped(rec: ScenarioRecording): Assertion[] {
           : `no paste chip (${str(rec, 'atOnce.shown')}): one write no longer pastes, so the typed form's pass shows nothing about pieces`,
     },
   ];
+}
+
+/**
+ * Plan mode reached as a *Manual* repo's session reaches it (T7-29): launched in `manual`, the footer saying so, then
+ * Shift+Tab until it says plan mode. `--permission-mode plan`, a path Canopy never launches, fails it.
+ */
+function manualToPlan(rec: ScenarioRecording, key: string): Assertion {
+  const footers = JSON.parse(str(rec, key)) as string[];
+  return ok(
+    'the session started in *Manual* and was put in plan mode with Shift+Tab, as the user does',
+    /manual mode on/i.test(footers[0] ?? '') && /plan mode on/i.test(footers.at(-1) ?? ''),
+    footers.map((f) => f.split('·')[0]?.trim() ?? '').join(' → '),
+  );
 }
 
 /**
@@ -2977,13 +2993,23 @@ function ghTelemetryAssertions(rec: ScenarioRecording): Assertion[] {
   const version = runMark(rec, 'versionLog');
   if (version !== 'missing') {
     const got = telemetryCommands(version.stderr);
-    // Canopy's first-run check runs `gh --version` with `ghEnv`, which sets the same `GH_TELEMETRY` as `cliEnv`
-    // (a unit test says so): an event here is a note, not a leak.
+    // Canopy's first-run check runs `gh --version` with `cliEnv` (T5-97), measured below: an event here is a note.
     out.push({
       what: '`gh --version`, the first-run check, records no event',
       verdict: got === undefined || got.length === 0 ? 'PASS' : 'WARN',
       measured: describeTelemetry(got),
     });
+    const shipped = runMark(rec, 'versionCanopy');
+    if (shipped !== 'missing') {
+      const sent = telemetryCommands(shipped.stderr);
+      out.push(
+        ok(
+          'with `cliEnv` over `GH_TELEMETRY=log`, as the first-run check runs it, `gh --version` prints no payload',
+          sent === undefined,
+          `exit ${String(shipped.code)}, ${describeTelemetry(sent)}`,
+        ),
+      );
+    }
   }
   const connections = JSON.parse(str(rec, 'connections')) as string[];
   out.push(
