@@ -17,9 +17,9 @@ a session).
 | 3 | Worktree lifecycle | Squash-aware merge detection, safe removal with carry-over (ADR 0005). On hold (maintainer, 2026-12-06; Deferred). The per-repo setup script moved to sprint 5.2 (maintainer, 2026-12-08) | Worktrees are created and removed without leaving Canopy | ⏸ |
 | 4 | Public release | Builds, docs, screenshots, name check | A stranger can install Canopy and start a session from the README | 🟢 |
 | 5 | Plans | A view of each repo's plan across its open branches, in a documented format; sessions started from plan items; the workflow as a per-repo plugin; a session API, each action confirmed in the window ([plans brief](research/briefs/plans-design-brief.md)) | The maintainer starts work from the plans view, and sessions keep the plan readable without per-repo setup | 🟡 |
-| 6 | Phone | Canopy controlled from a phone over the user's own VPN (Tailscale Serve): a web app each Canopy serves, paired by QR code per Mac, showing every session's light, answering prompts, sending prompts, starting and stopping sessions; opt-in push; several Macs in one list ([phone brief](research/briefs/phone-design-brief.md)). After Phases 7 (Fly) and 8 (Projects); it carries Fly's queue and answers ([Fly brief](research/briefs/fly-design-brief.md), decision 7) | The maintainer, away from the desk, learns from the phone that a session needs them and unblocks it from the phone, on any of their Macs | ⚪ |
+| 6 | Phone | Canopy controlled from a phone over the user's own VPN (Tailscale Serve): a web app each Canopy serves, paired by QR code per Mac, showing every session's light, answering prompts, sending prompts, starting and stopping sessions; opt-in push; several Macs in one list ([phone brief](research/briefs/phone-design-brief.md)). After Phase 7 (Fly) and before Phase 8 (Projects) (maintainer, 2026-12-19); it carries Fly's queue and answers ([Fly brief](research/briefs/fly-design-brief.md), decision 7) | The maintainer, away from the desk, learns from the phone that a session needs them and unblocks it from the phone, on any of their Macs | ⚪ |
 | 7 | Fly | A *Fly* page in the window that drives every session: one queue of what needs the user (prompts, questions and plan approvals with their options; turns ended with the last reply; Canopy's own asks; branches clear to merge), answered in place, beside each session's progress ([Fly brief](research/briefs/fly-design-brief.md)); *Canopy*, a session of Canopy's own, and a *lead* per project, in three modes ([leads brief](research/briefs/leads-design-brief.md)). Before Phase 6 | The maintainer answers every session from Fly without looking for the session that waits | 🟡 |
-| 8 | Projects | One plain vocabulary for developers and non-programmers alike (*Project*, *Branch*, *Snapshot*, *Back up*, *Review request*, *Merge into main*), in the window and, per project, in what Claude says; *Create a project* under `~/Canopy/`, with an optional GitHub or GitLab copy; first-run help ([projects brief](research/briefs/projects-design-brief.md)). After Phase 7, before Phase 6 | The newcomer walk passes: from the README alone, on a fresh macOS account, a project is created, Claude builds a page, and it's snapshotted and backed up | ⚪ |
+| 8 | Projects | One plain vocabulary for developers and non-programmers alike (*Project*, *Branch*, *Snapshot*, *Back up*, *Review request*, *Merge into main*), in the window and, per project, in what Claude says; *Create a project* under `~/Canopy/`, with an optional GitHub or GitLab copy; first-run help ([projects brief](research/briefs/projects-design-brief.md)). After Phases 7 and 6 (maintainer, 2026-12-19) | The newcomer walk passes: from the README alone, on a fresh macOS account, a project is created, Claude builds a page, and it's snapshotted and backed up | ⚪ |
 
 ## Execution queue
 
@@ -538,8 +538,10 @@ workflow as a per-repo plugin, 5.4 the session API, in that order.
 ### 6 — Phone
 
 From the [phone brief](research/briefs/phone-design-brief.md): 6.1 phone-watch, 6.2 phone-push, 6.3 phone-act, 6.4
-phone-macs, in that order, after Phase 5 (maintainer) and after Phases 7, Fly, and 8, Projects (maintainer, 2026-12-10): 6.3 then
-carries Fly's answers to the phone ([Fly brief](research/briefs/fly-design-brief.md), decision 7). Its
+phone-macs, in that order, after Phase 7, Fly, and before Phase 8, Projects (maintainer, 2026-12-19; Projects came first from
+2026-12-10): 6.3 then carries Fly's answers to the phone ([Fly brief](research/briefs/fly-design-brief.md), decision 7).
+Before 6.1 is planned, the brief is reviewed against Canopy as built and an interview settles its gaps; 6.4 is wanted:
+the maintainer drives two Macs, one at a time, from one phone. Its
 deferred items are in the brief's Deferred pile.
 
 **Tasks**
@@ -640,8 +642,8 @@ brief](research/briefs/fly-focus-design-brief.md)). Their deferred items are in 
 
 ### 8 — Projects
 
-From the [projects brief](research/briefs/projects-design-brief.md): 8.1 words, then 8.2 create, after Phase 7 and
-before Phase 6 (maintainer). Its deferred items are in the brief's Deferred pile.
+From the [projects brief](research/briefs/projects-design-brief.md): 8.1 words, then 8.2 create, after Phases 7 and 6
+(maintainer, 2026-12-19). Its deferred items are in the brief's Deferred pile.
 
 | Sprint | Status | Focus |
 |---|---|---|
@@ -722,6 +724,7 @@ Bug classes: a kind of fault that came back in more than one follow-up, each wit
 ## Changelog
 
 ### 2026-12-19 — T4-89's walk
+- reshape: Phone (6.1–6.4) goes before Projects (8.1, 8.2), after a review of its brief and an interview; 6.4 is wanted
 - reshape: the batch of 2026-12-19, eight cars 🟡: T4-96 (T4-90, T4-91), T7-29 (T5-97), T4-62, T7-66, T4-65, T5-165 (T5-163), T5-166 (T5-164), T7-65 (T7-64); T4-97 its walk
 - test: T4-89 🟢, the third batch of 2026-12-18's watched walk in the build of `main`: 25 of 26 steps passed, E1 failed; T7-5 🟢 fixed, T7-50 🟢 not reproduced
 - add: T4-96, T5-165, T5-166, T7-65 and T7-66, the walk's follow-ups; T7-66 in the class `activity-misses`
