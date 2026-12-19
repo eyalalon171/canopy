@@ -2515,6 +2515,98 @@ test.describe('Shift+↑ and Shift+↓ scroll the grown tile and the HUD, and mo
       await app.close();
     }
   });
+
+  test("the grown tile's permission card keeps its title and its Allow and Deny in view at 600, 515 and 450 px tall (T7-65)", async () => {
+    const repo = makeRepo('grown-short');
+    const data = dataWith('data-grown-short', [repoEntry(repo, 'grown-short')]);
+    const reply = Array.from(
+      { length: 60 },
+      (_, n) => `- line ${String(n + 1)} of a long reply`,
+    ).join('\\n');
+    const { app, page } = await launchCanopy({
+      data,
+      pick: repo,
+      claudeConfigDir: join(work, 'claude-config-grown-short'),
+      env: { CANOPY_FAKE_REPLY: reply },
+    });
+    const { session, terminal, type, flyButton, fly, row } = helpers(page);
+    /** Whether `inner`'s box lies inside `outer`'s, to a pixel. */
+    const within = async (
+      inner: ReturnType<Page['locator']>,
+      outer: ReturnType<Page['locator']>,
+    ): Promise<boolean> => {
+      const [i, o] = [await inner.boundingBox(), await outer.boundingBox()];
+      return i !== null && o !== null && i.y >= o.y - 1 && i.y + i.height <= o.y + o.height + 1;
+    };
+    try {
+      await app.evaluate(({ BrowserWindow }) => {
+        BrowserWindow.getAllWindows()[0]?.setSize(1280, 800);
+      });
+      await page.getByRole('button', { name: 'New session in grown-short' }).click();
+      await soon(terminal('s1')).toContainText('fake agent ready');
+      // Three turns with a long reply, then a permission prompt (Bash) in a fourth, as T4-89's walk, step B3, had it.
+      for (let n = 0; n < 3; n++) {
+        await type('s1', 'work');
+        await soon(session('s1')).toHaveAttribute('data-light', 'working');
+        await type('s1', 'done');
+        await soon(session('s1')).not.toHaveAttribute('data-light', 'working');
+      }
+      await type('s1', 'work');
+      await type('s1', 'flyask');
+      await soon(session('s1')).toHaveAttribute('data-light', 'needs_you');
+      await flyButton.click();
+      await page.keyboard.press('i');
+      await row('Session 1').click();
+      await page.keyboard.press('v');
+      const tile = fly.locator('.fly-overview .fly-tile.grown');
+      await soon(tile).toHaveAttribute('data-session-key', 's1');
+      const popout = tile.locator('.fly-popout-body');
+      const title = tile.locator('.fly-popout-dialog .fly-card-title');
+      const allow = tile.getByRole('button', { name: 'Allow', exact: true });
+      const deny = tile.getByRole('button', { name: 'Deny', exact: true });
+      await soon(title).toHaveText('Bash');
+      // Its turns loaded, so no later reveal on their arrival runs after the resizes below.
+      await soon(popout).toHaveAttribute('data-turns', '3');
+      /**
+       * Whether `el` shows whole: in the pop-out's body and in the overview's view, which clipped the tile's foot at
+       * 450 px, and topmost at its centre, under no pinned answer.
+       */
+      const shows = async (el: ReturnType<Page['locator']>): Promise<boolean> =>
+        (await within(el, popout)) &&
+        (await within(el, fly.locator('.fly-overview'))) &&
+        (await el.evaluate((e) => {
+          const box = (
+            e as unknown as {
+              getBoundingClientRect: () => { x: number; y: number; width: number; height: number };
+            }
+          ).getBoundingClientRect();
+          const doc = (
+            e as unknown as {
+              ownerDocument: { elementFromPoint: (x: number, y: number) => unknown };
+            }
+          ).ownerDocument;
+          const top = doc.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+          return (e as unknown as { contains: (n: unknown) => boolean }).contains(top);
+        }));
+      // T4-89's walk, step B3: at 600 px the title was cut, and at 515 and 450 both it and the buttons were gone.
+      for (const h of [600, 515, 450]) {
+        await app.evaluate(({ BrowserWindow }, to) => {
+          BrowserWindow.getAllWindows()[0]?.setSize(1280, to);
+        }, h);
+        await poll(() =>
+          page.evaluate(() => (globalThis as unknown as { innerHeight: number }).innerHeight),
+        ).toBeLessThan(h - 20);
+        await poll(() => shows(title)).toBe(true);
+        await poll(() => shows(allow)).toBe(true);
+        expect(await shows(deny)).toBe(true);
+      }
+      // Its key still answers.
+      await page.keyboard.press('a');
+      await soon(session('s1')).not.toHaveAttribute('data-light', 'needs_you');
+    } finally {
+      await app.close();
+    }
+  });
 });
 
 test.describe("the tool a session runs now, in the pop-out's band and the HUD's head (T7-21, #226)", () => {
