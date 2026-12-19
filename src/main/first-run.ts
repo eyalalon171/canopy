@@ -23,7 +23,7 @@ import {
   type FirstRunFix,
 } from '../shared/first-run';
 import type { AgentAdapter } from './agents';
-import type { RunCli, RunResult } from './issues/cli';
+import { cliEnv, type RunCli, type RunResult } from './issues/cli';
 
 const TIMEOUT_MS = 10_000;
 /** macOS's git shim, which asks to install the developer tools when they're missing. */
@@ -59,17 +59,6 @@ function failure(command: string, result: RunResult): string {
     return `${command} didn't answer in ${String(TIMEOUT_MS / 1000)} s.`;
   const said = firstLine(result.stderr) || firstLine(result.stdout);
   return `${command} failed (exit ${String(result.code)})${said === '' ? '.' : `: ${said}`}`;
-}
-
-/** The environment for `gh`: its update check, prompts and telemetry off (P1 (c); ADR 0020). */
-export function ghEnv(env: Readonly<Record<string, string | undefined>>): NodeJS.ProcessEnv {
-  const out: NodeJS.ProcessEnv = {};
-  for (const [key, value] of Object.entries(env)) if (value !== undefined) out[key] = value;
-  out['GH_NO_UPDATE_NOTIFIER'] = '1';
-  out['GH_PROMPT_DISABLED'] = '1';
-  out['GH_TELEMETRY'] = 'false';
-  out['NO_COLOR'] = '1';
-  return out;
 }
 
 function plainEnv(env: Readonly<Record<string, string | undefined>>): NodeJS.ProcessEnv {
@@ -199,8 +188,10 @@ async function ghCheck(deps: FirstRunDeps): Promise<FirstRunCheck> {
     "Optional: only a repo's Issues in Plans, and the merged pull request a session's worktree removal checks, use it.";
   const found = await deps.find('gh');
   if (found === undefined) return check('failed', `Not found on your PATH. ${needs}`);
+  // `cliEnv`, as *Issues* runs `gh`: its update check, prompts and telemetry off (P1 (c); ADR 0020), and the
+  // environment e1's `gh-telemetry-off` runs `gh --version` with, live (T5-97).
   const result = await deps.run(found, ['--version'], {
-    env: ghEnv(deps.env),
+    env: cliEnv(deps.env),
     timeoutMs: TIMEOUT_MS,
   });
   return result.failed === undefined && result.code === 0

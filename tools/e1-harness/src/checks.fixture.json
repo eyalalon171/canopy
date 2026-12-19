@@ -5955,12 +5955,12 @@
     "statuses": []
   },
   "gh-telemetry": {
-    "source": "2026-12-13T20-15-27.349Z-checks",
+    "source": "2026-12-19T13-22-01.634Z-checks",
     "marks": [
       {
         "scenario": "gh-telemetry",
         "key": "startAt",
-        "value": 0.0
+        "value": 0
       },
       {
         "scenario": "gh-telemetry",
@@ -5984,13 +5984,18 @@
       },
       {
         "scenario": "gh-telemetry",
+        "key": "versionCanopy",
+        "value": "{\"status\": 0, \"stdout\": \"\", \"stderr\": \"\"}"
+      },
+      {
+        "scenario": "gh-telemetry",
         "key": "connections",
         "value": "[]"
       },
       {
         "scenario": "gh-telemetry",
         "key": "endAt",
-        "value": 2092.6
+        "value": 2149.6
       }
     ],
     "events": [],
@@ -6568,22 +6573,27 @@
     "statuses": []
   },
   "fly-plan": {
-    "source": "2026-12-14T19-18-46.375Z-checks",
+    "source": "2026-12-19T13-25-41.323Z-checks",
     "marks": [
       {
         "scenario": "fly-plan",
         "key": "startAt",
-        "value": 0.0
+        "value": 0
       },
       {
         "scenario": "fly-plan",
         "key": "id",
-        "value": "a28ba3da-6008-42fe-8ba5-a8b1acc4d8df"
+        "value": "bafb7beb-14f9-4b71-bdd8-ce79725242e4"
+      },
+      {
+        "scenario": "fly-plan",
+        "key": "footers",
+        "value": "[\"⏸ manual mode on · ← for agents                                                                   ◐ medium · /effort\",\"⏵⏵ accept edits on (shift+tab to cycle) · ← for agents                                            ◐ medium · /effort\",\"⏸ plan mode on (shift+tab to cycle) · ← for agents                                                ◐ medium · /effort\"]"
       },
       {
         "scenario": "fly-plan",
         "key": "planAt",
-        "value": 2232.3
+        "value": 4117
       },
       {
         "scenario": "fly-plan",
@@ -6593,7 +6603,7 @@
       {
         "scenario": "fly-plan",
         "key": "planStopAt",
-        "value": 7937.3
+        "value": 9257.3
       },
       {
         "scenario": "fly-plan",
@@ -6618,117 +6628,117 @@
       {
         "scenario": "fly-plan",
         "key": "endAt",
-        "value": 10452.5
+        "value": 11935.7
       }
     ],
     "events": [
       {
-        "at": 313.0,
+        "at": 1005.6,
         "transport": "command",
         "payload": {
           "hook_event_name": "SessionStart",
-          "session_id": "a28ba3da-6008-42fe-8ba5-a8b1acc4d8df"
+          "session_id": "bafb7beb-14f9-4b71-bdd8-ce79725242e4"
         },
         "tag": "fly-plan"
       },
       {
-        "at": 2483.8,
+        "at": 4352.1,
         "transport": "command",
         "payload": {
           "hook_event_name": "UserPromptSubmit",
-          "session_id": "a28ba3da-6008-42fe-8ba5-a8b1acc4d8df"
+          "session_id": "bafb7beb-14f9-4b71-bdd8-ce79725242e4"
         },
         "tag": "fly-plan"
       },
       {
-        "at": 4939.3,
+        "at": 6797.9,
         "transport": "command",
         "payload": {
           "hook_event_name": "PreToolUse",
-          "session_id": "a28ba3da-6008-42fe-8ba5-a8b1acc4d8df",
+          "session_id": "bafb7beb-14f9-4b71-bdd8-ce79725242e4",
           "tool_name": "Write"
         },
         "tag": "fly-plan"
       },
       {
-        "at": 4950.3,
+        "at": 6803.5,
         "transport": "command",
         "payload": {
           "hook_event_name": "PostToolUse",
-          "session_id": "a28ba3da-6008-42fe-8ba5-a8b1acc4d8df",
+          "session_id": "bafb7beb-14f9-4b71-bdd8-ce79725242e4",
           "tool_name": "Write"
         },
         "tag": "fly-plan"
       },
       {
-        "at": 5114.2,
+        "at": 6962.2,
         "transport": "command",
         "payload": {
           "hook_event_name": "PreToolUse",
-          "session_id": "a28ba3da-6008-42fe-8ba5-a8b1acc4d8df",
+          "session_id": "bafb7beb-14f9-4b71-bdd8-ce79725242e4",
           "tool_name": "ToolSearch"
         },
         "tag": "fly-plan"
       },
       {
-        "at": 5114.3,
+        "at": 6963.6,
         "transport": "command",
         "payload": {
           "hook_event_name": "PostToolUse",
-          "session_id": "a28ba3da-6008-42fe-8ba5-a8b1acc4d8df",
+          "session_id": "bafb7beb-14f9-4b71-bdd8-ce79725242e4",
           "tool_name": "ToolSearch"
         },
         "tag": "fly-plan"
       },
       {
-        "at": 6425.9,
+        "at": 7826.3,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PreToolUse",
+          "session_id": "bafb7beb-14f9-4b71-bdd8-ce79725242e4",
+          "tool_name": "ExitPlanMode"
+        },
+        "tag": "fly-plan"
+      },
+      {
+        "at": 7832.3,
         "transport": "command",
         "payload": {
           "hook_event_name": "PermissionRequest",
-          "session_id": "a28ba3da-6008-42fe-8ba5-a8b1acc4d8df",
+          "session_id": "bafb7beb-14f9-4b71-bdd8-ce79725242e4",
           "tool_name": "ExitPlanMode",
           "tool_input": {
-            "plan": "**Context:** The user asked for a trivial reply.\n\n**Plan:** Reply with the single word \"done\".\n"
+            "plan": "# Plan\n\n**Context:** The user asked for a minimal plan to reply with the word \"done\".\n\n**Plan:** Reply with the single word \"done\" and use no tools.\n\n**Verification:** The reply is exactly \"done\".\n"
           }
         },
         "tag": "fly-plan"
       },
       {
-        "at": 6426.0,
-        "transport": "command",
-        "payload": {
-          "hook_event_name": "PreToolUse",
-          "session_id": "a28ba3da-6008-42fe-8ba5-a8b1acc4d8df",
-          "tool_name": "ExitPlanMode"
-        },
-        "tag": "fly-plan"
-      },
-      {
-        "at": 7024.8,
+        "at": 8403.8,
         "transport": "command",
         "payload": {
           "hook_event_name": "PostToolUse",
-          "session_id": "a28ba3da-6008-42fe-8ba5-a8b1acc4d8df",
+          "session_id": "bafb7beb-14f9-4b71-bdd8-ce79725242e4",
           "tool_name": "ExitPlanMode"
         },
         "tag": "fly-plan"
       },
       {
-        "at": 7937.3,
+        "at": 9257.3,
         "transport": "command",
         "payload": {
           "hook_event_name": "Stop",
-          "session_id": "a28ba3da-6008-42fe-8ba5-a8b1acc4d8df",
+          "session_id": "bafb7beb-14f9-4b71-bdd8-ce79725242e4",
           "permission_mode": "auto"
         },
         "tag": "fly-plan"
       },
       {
-        "at": 10177.5,
+        "at": 11492.7,
         "transport": "command",
         "payload": {
           "hook_event_name": "SessionEnd",
-          "session_id": "a28ba3da-6008-42fe-8ba5-a8b1acc4d8df"
+          "session_id": "bafb7beb-14f9-4b71-bdd8-ce79725242e4"
         },
         "tag": "fly-plan"
       }
@@ -6737,22 +6747,22 @@
     "statuses": []
   },
   "fly-answer": {
-    "source": "2026-12-15T06-47-45.870Z-checks",
+    "source": "2026-12-19T13-26-07.499Z-checks",
     "marks": [
       {
         "scenario": "fly-answer",
         "key": "startAt",
-        "value": 0.0
+        "value": 0
       },
       {
         "scenario": "fly-answer",
         "key": "id",
-        "value": "2332e2c1-c18a-4d5f-b5a2-b319895ec4fe"
+        "value": "80d8b6b4-b8dd-4681-bfab-75bc1018c067"
       },
       {
         "scenario": "fly-answer",
         "key": "bashAt",
-        "value": 2278.8
+        "value": 2123.8
       },
       {
         "scenario": "fly-answer",
@@ -6772,12 +6782,12 @@
       {
         "scenario": "fly-answer",
         "key": "bashRepliedAt",
-        "value": 3458.1
+        "value": 3445.2
       },
       {
         "scenario": "fly-answer",
         "key": "bashStopAt",
-        "value": 4293.1
+        "value": 4354.9
       },
       {
         "scenario": "fly-answer",
@@ -6787,7 +6797,7 @@
       {
         "scenario": "fly-answer",
         "key": "questionAt",
-        "value": 4304.3
+        "value": 4355.3
       },
       {
         "scenario": "fly-answer",
@@ -6802,7 +6812,7 @@
       {
         "scenario": "fly-answer",
         "key": "hookRssKb",
-        "value": 3824
+        "value": 3856
       },
       {
         "scenario": "fly-answer",
@@ -6812,32 +6822,37 @@
       {
         "scenario": "fly-answer",
         "key": "questionRepliedAt",
-        "value": 65716.7
+        "value": 65888.3
       },
       {
         "scenario": "fly-answer",
         "key": "questionStopAt",
-        "value": 66415.5
+        "value": 66734.5
       },
       {
         "scenario": "fly-answer",
         "key": "idB",
-        "value": "6a7d3e9c-afbd-424d-aecf-bc0a33d67234"
+        "value": "44fb9f6f-fc49-4f9a-bac3-c2cddb745ef0"
+      },
+      {
+        "scenario": "fly-answer",
+        "key": "footersB",
+        "value": "[\"⏸ manual mode on · ← for agents                                                                   ◐ medium · /effort\",\"⏵⏵ accept edits on (shift+tab to cycle) · ← for agents                                            ◐ medium · /effort\",\"⏸ plan mode on (shift+tab to cycle) · ← for agents                                                ◐ medium · /effort\"]"
       },
       {
         "scenario": "fly-answer",
         "key": "planAt",
-        "value": 71192.1
+        "value": 72523.5
       },
       {
         "scenario": "fly-answer",
         "key": "feedbackAt",
-        "value": 73690.3
+        "value": 77065.3
       },
       {
         "scenario": "fly-answer",
         "key": "replanAt",
-        "value": 75579.9
+        "value": 80017.9
       },
       {
         "scenario": "fly-answer",
@@ -6847,12 +6862,12 @@
       {
         "scenario": "fly-answer",
         "key": "approvedAt",
-        "value": 75637.2
+        "value": 80020.6
       },
       {
         "scenario": "fly-answer",
         "key": "planStopAt",
-        "value": 77747.0
+        "value": 83593.2
       },
       {
         "scenario": "fly-answer",
@@ -6892,112 +6907,112 @@
       {
         "scenario": "fly-answer",
         "key": "endAt",
-        "value": 80425.8
+        "value": 86073.3
       }
     ],
     "events": [
       {
-        "at": 358.9,
+        "at": 230.5,
         "transport": "command",
         "payload": {
           "hook_event_name": "SessionStart",
-          "session_id": "2332e2c1-c18a-4d5f-b5a2-b319895ec4fe"
+          "session_id": "80d8b6b4-b8dd-4681-bfab-75bc1018c067"
         },
         "tag": "fly-answer"
       },
       {
-        "at": 2372.6,
+        "at": 2222.9,
         "transport": "command",
         "payload": {
           "hook_event_name": "UserPromptSubmit",
-          "session_id": "2332e2c1-c18a-4d5f-b5a2-b319895ec4fe"
+          "session_id": "80d8b6b4-b8dd-4681-bfab-75bc1018c067"
         },
         "tag": "fly-answer"
       },
       {
-        "at": 3462.3,
+        "at": 3446.9,
         "transport": "command",
         "payload": {
           "hook_event_name": "PreToolUse",
-          "session_id": "2332e2c1-c18a-4d5f-b5a2-b319895ec4fe",
+          "session_id": "80d8b6b4-b8dd-4681-bfab-75bc1018c067",
           "tool_name": "Bash"
         },
         "tag": "fly-answer"
       },
       {
-        "at": 3468.5,
+        "at": 3454,
         "transport": "command",
         "payload": {
           "hook_event_name": "PermissionRequest",
-          "session_id": "2332e2c1-c18a-4d5f-b5a2-b319895ec4fe",
+          "session_id": "80d8b6b4-b8dd-4681-bfab-75bc1018c067",
           "tool_name": "Bash"
         },
         "tag": "fly-answer"
       },
       {
-        "at": 3647.6,
+        "at": 3599.5,
         "transport": "command",
         "payload": {
           "hook_event_name": "PostToolUse",
-          "session_id": "2332e2c1-c18a-4d5f-b5a2-b319895ec4fe",
+          "session_id": "80d8b6b4-b8dd-4681-bfab-75bc1018c067",
           "tool_name": "Bash"
         },
         "tag": "fly-answer"
       },
       {
-        "at": 4293.1,
+        "at": 4354.9,
         "transport": "command",
         "payload": {
           "hook_event_name": "Stop",
-          "session_id": "2332e2c1-c18a-4d5f-b5a2-b319895ec4fe",
+          "session_id": "80d8b6b4-b8dd-4681-bfab-75bc1018c067",
           "permission_mode": "default"
         },
         "tag": "fly-answer"
       },
       {
-        "at": 4389.1,
+        "at": 4451.6,
         "transport": "command",
         "payload": {
           "hook_event_name": "UserPromptSubmit",
-          "session_id": "2332e2c1-c18a-4d5f-b5a2-b319895ec4fe"
+          "session_id": "80d8b6b4-b8dd-4681-bfab-75bc1018c067"
         },
         "tag": "fly-answer"
       },
       {
-        "at": 5608.9,
+        "at": 5850.2,
         "transport": "command",
         "payload": {
           "hook_event_name": "PreToolUse",
-          "session_id": "2332e2c1-c18a-4d5f-b5a2-b319895ec4fe",
+          "session_id": "80d8b6b4-b8dd-4681-bfab-75bc1018c067",
           "tool_name": "AskUserQuestion"
         },
         "tag": "fly-answer"
       },
       {
-        "at": 5659.7,
+        "at": 5850.3,
         "transport": "command",
         "payload": {
           "hook_event_name": "PermissionRequest",
-          "session_id": "2332e2c1-c18a-4d5f-b5a2-b319895ec4fe",
+          "session_id": "80d8b6b4-b8dd-4681-bfab-75bc1018c067",
           "tool_name": "AskUserQuestion"
         },
         "tag": "fly-answer"
       },
       {
-        "at": 11628.4,
+        "at": 11858.2,
         "transport": "command",
         "payload": {
           "hook_event_name": "Notification",
-          "session_id": "2332e2c1-c18a-4d5f-b5a2-b319895ec4fe"
+          "session_id": "80d8b6b4-b8dd-4681-bfab-75bc1018c067"
         },
         "tag": "fly-answer"
       },
       {
-        "at": 65780.2,
+        "at": 65961.5,
         "transport": "command",
         "payload": {
           "hook_event_name": "PostToolUse",
-          "session_id": "2332e2c1-c18a-4d5f-b5a2-b319895ec4fe",
+          "session_id": "80d8b6b4-b8dd-4681-bfab-75bc1018c067",
           "tool_name": "AskUserQuestion",
           "tool_response": {
             "answers": {
@@ -7008,188 +7023,208 @@
         "tag": "fly-answer"
       },
       {
-        "at": 66415.5,
+        "at": 66734.5,
         "transport": "command",
         "payload": {
           "hook_event_name": "Stop",
-          "session_id": "2332e2c1-c18a-4d5f-b5a2-b319895ec4fe",
+          "session_id": "80d8b6b4-b8dd-4681-bfab-75bc1018c067",
           "permission_mode": "default"
         },
         "tag": "fly-answer"
       },
       {
-        "at": 68632.3,
+        "at": 68961.4,
         "transport": "command",
         "payload": {
           "hook_event_name": "SessionEnd",
-          "session_id": "2332e2c1-c18a-4d5f-b5a2-b319895ec4fe"
+          "session_id": "80d8b6b4-b8dd-4681-bfab-75bc1018c067"
         },
         "tag": "fly-answer"
       },
       {
-        "at": 69280.1,
+        "at": 69408.4,
         "transport": "command",
         "payload": {
           "hook_event_name": "SessionStart",
-          "session_id": "6a7d3e9c-afbd-424d-aecf-bc0a33d67234"
+          "session_id": "44fb9f6f-fc49-4f9a-bac3-c2cddb745ef0"
         },
         "tag": "fly-answer"
       },
       {
-        "at": 71290.4,
+        "at": 72640.9,
         "transport": "command",
         "payload": {
           "hook_event_name": "UserPromptSubmit",
-          "session_id": "6a7d3e9c-afbd-424d-aecf-bc0a33d67234"
+          "session_id": "44fb9f6f-fc49-4f9a-bac3-c2cddb745ef0"
         },
         "tag": "fly-answer"
       },
       {
-        "at": 72838.7,
+        "at": 75997.4,
         "transport": "command",
         "payload": {
           "hook_event_name": "PreToolUse",
-          "session_id": "6a7d3e9c-afbd-424d-aecf-bc0a33d67234",
+          "session_id": "44fb9f6f-fc49-4f9a-bac3-c2cddb745ef0",
           "tool_name": "Write"
         },
         "tag": "fly-answer"
       },
       {
-        "at": 72846.2,
+        "at": 76003,
         "transport": "command",
         "payload": {
           "hook_event_name": "PostToolUse",
-          "session_id": "6a7d3e9c-afbd-424d-aecf-bc0a33d67234",
+          "session_id": "44fb9f6f-fc49-4f9a-bac3-c2cddb745ef0",
           "tool_name": "Write"
         },
         "tag": "fly-answer"
       },
       {
-        "at": 73008.1,
+        "at": 76152.3,
         "transport": "command",
         "payload": {
-          "hook_event_name": "PreToolUse",
-          "session_id": "6a7d3e9c-afbd-424d-aecf-bc0a33d67234",
+          "hook_event_name": "PostToolUse",
+          "session_id": "44fb9f6f-fc49-4f9a-bac3-c2cddb745ef0",
           "tool_name": "ToolSearch"
         },
         "tag": "fly-answer"
       },
       {
-        "at": 73016.8,
+        "at": 76152.4,
         "transport": "command",
         "payload": {
-          "hook_event_name": "PostToolUse",
-          "session_id": "6a7d3e9c-afbd-424d-aecf-bc0a33d67234",
+          "hook_event_name": "PreToolUse",
+          "session_id": "44fb9f6f-fc49-4f9a-bac3-c2cddb745ef0",
           "tool_name": "ToolSearch"
         },
         "tag": "fly-answer"
       },
       {
-        "at": 73699.7,
+        "at": 77107,
         "transport": "command",
         "payload": {
           "hook_event_name": "PreToolUse",
-          "session_id": "6a7d3e9c-afbd-424d-aecf-bc0a33d67234",
+          "session_id": "44fb9f6f-fc49-4f9a-bac3-c2cddb745ef0",
           "tool_name": "ExitPlanMode"
         },
         "tag": "fly-answer"
       },
       {
-        "at": 73704.3,
+        "at": 77107.9,
         "transport": "command",
         "payload": {
           "hook_event_name": "PermissionRequest",
-          "session_id": "6a7d3e9c-afbd-424d-aecf-bc0a33d67234",
+          "session_id": "44fb9f6f-fc49-4f9a-bac3-c2cddb745ef0",
           "tool_name": "ExitPlanMode"
         },
         "tag": "fly-answer"
       },
       {
-        "at": 75601.6,
+        "at": 80064.9,
         "transport": "command",
         "payload": {
           "hook_event_name": "PreToolUse",
-          "session_id": "6a7d3e9c-afbd-424d-aecf-bc0a33d67234",
+          "session_id": "44fb9f6f-fc49-4f9a-bac3-c2cddb745ef0",
           "tool_name": "Write"
         },
         "tag": "fly-answer"
       },
       {
-        "at": 75623.8,
+        "at": 80073.5,
         "transport": "command",
         "payload": {
           "hook_event_name": "PostToolUse",
-          "session_id": "6a7d3e9c-afbd-424d-aecf-bc0a33d67234",
+          "session_id": "44fb9f6f-fc49-4f9a-bac3-c2cddb745ef0",
           "tool_name": "Write"
         },
         "tag": "fly-answer"
       },
       {
-        "at": 75623.9,
-        "transport": "command",
-        "payload": {
-          "hook_event_name": "PreToolUse",
-          "session_id": "6a7d3e9c-afbd-424d-aecf-bc0a33d67234",
-          "tool_name": "ExitPlanMode"
-        },
-        "tag": "fly-answer"
-      },
-      {
-        "at": 75624.0,
+        "at": 80087.8,
         "transport": "command",
         "payload": {
           "hook_event_name": "PermissionRequest",
-          "session_id": "6a7d3e9c-afbd-424d-aecf-bc0a33d67234",
+          "session_id": "44fb9f6f-fc49-4f9a-bac3-c2cddb745ef0",
           "tool_name": "ExitPlanMode"
         },
         "tag": "fly-answer"
       },
       {
-        "at": 75705.3,
-        "transport": "command",
-        "payload": {
-          "hook_event_name": "PostToolUse",
-          "session_id": "6a7d3e9c-afbd-424d-aecf-bc0a33d67234",
-          "tool_name": "ExitPlanMode"
-        },
-        "tag": "fly-answer"
-      },
-      {
-        "at": 77110.9,
+        "at": 80090.6,
         "transport": "command",
         "payload": {
           "hook_event_name": "PreToolUse",
-          "session_id": "6a7d3e9c-afbd-424d-aecf-bc0a33d67234",
-          "tool_name": "Write"
+          "session_id": "44fb9f6f-fc49-4f9a-bac3-c2cddb745ef0",
+          "tool_name": "ExitPlanMode"
         },
         "tag": "fly-answer"
       },
       {
-        "at": 77114.5,
+        "at": 80097.9,
         "transport": "command",
         "payload": {
           "hook_event_name": "PostToolUse",
-          "session_id": "6a7d3e9c-afbd-424d-aecf-bc0a33d67234",
+          "session_id": "44fb9f6f-fc49-4f9a-bac3-c2cddb745ef0",
+          "tool_name": "ExitPlanMode"
+        },
+        "tag": "fly-answer"
+      },
+      {
+        "at": 82121.7,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PreToolUse",
+          "session_id": "44fb9f6f-fc49-4f9a-bac3-c2cddb745ef0",
           "tool_name": "Write"
         },
         "tag": "fly-answer"
       },
       {
-        "at": 77747.0,
+        "at": 82127.9,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PostToolUse",
+          "session_id": "44fb9f6f-fc49-4f9a-bac3-c2cddb745ef0",
+          "tool_name": "Write"
+        },
+        "tag": "fly-answer"
+      },
+      {
+        "at": 82683.2,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PreToolUse",
+          "session_id": "44fb9f6f-fc49-4f9a-bac3-c2cddb745ef0",
+          "tool_name": "Read"
+        },
+        "tag": "fly-answer"
+      },
+      {
+        "at": 82692.5,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PostToolUse",
+          "session_id": "44fb9f6f-fc49-4f9a-bac3-c2cddb745ef0",
+          "tool_name": "Read"
+        },
+        "tag": "fly-answer"
+      },
+      {
+        "at": 83593.2,
         "transport": "command",
         "payload": {
           "hook_event_name": "Stop",
-          "session_id": "6a7d3e9c-afbd-424d-aecf-bc0a33d67234",
+          "session_id": "44fb9f6f-fc49-4f9a-bac3-c2cddb745ef0",
           "permission_mode": "acceptEdits"
         },
         "tag": "fly-answer"
       },
       {
-        "at": 79969.1,
+        "at": 85828.8,
         "transport": "command",
         "payload": {
           "hook_event_name": "SessionEnd",
-          "session_id": "6a7d3e9c-afbd-424d-aecf-bc0a33d67234"
+          "session_id": "44fb9f6f-fc49-4f9a-bac3-c2cddb745ef0"
         },
         "tag": "fly-answer"
       }
@@ -8363,14 +8398,185 @@
   "prompt-typed": {
     "source": "2026-12-18T05-38-44.505Z-checks",
     "marks": [
-      { "scenario": "prompt-typed", "key": "typed.pasted", "value": "no" },
-      { "scenario": "prompt-typed", "key": "typed.shown", "value": "whole" },
-      { "scenario": "prompt-typed", "key": "typed.prompts", "value": 0 },
-      { "scenario": "prompt-typed", "key": "atOnce.pasted", "value": "yes" },
-      { "scenario": "prompt-typed", "key": "atOnce.shown", "value": "no head; tail not shown" },
-      { "scenario": "prompt-typed", "key": "atOnce.prompts", "value": 0 }
+      {
+        "scenario": "prompt-typed",
+        "key": "typed.pasted",
+        "value": "no"
+      },
+      {
+        "scenario": "prompt-typed",
+        "key": "typed.shown",
+        "value": "whole"
+      },
+      {
+        "scenario": "prompt-typed",
+        "key": "typed.prompts",
+        "value": 0
+      },
+      {
+        "scenario": "prompt-typed",
+        "key": "atOnce.pasted",
+        "value": "yes"
+      },
+      {
+        "scenario": "prompt-typed",
+        "key": "atOnce.shown",
+        "value": "no head; tail not shown"
+      },
+      {
+        "scenario": "prompt-typed",
+        "key": "atOnce.prompts",
+        "value": 0
+      }
     ],
     "events": [],
+    "registry": [],
+    "statuses": []
+  },
+  "queued-prompt": {
+    "source": "2026-12-19T13-22-18.654Z-checks",
+    "marks": [
+      {
+        "scenario": "queued-prompt",
+        "key": "startAt",
+        "value": 0
+      },
+      {
+        "scenario": "queued-prompt",
+        "key": "tool.typedAt",
+        "value": 2111.3
+      },
+      {
+        "scenario": "queued-prompt",
+        "key": "reply.typedAt",
+        "value": 13991.7
+      },
+      {
+        "scenario": "queued-prompt",
+        "key": "endAt",
+        "value": 23186.2
+      }
+    ],
+    "events": [
+      {
+        "at": 198,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "SessionStart",
+          "session_id": "queued-1"
+        },
+        "tag": "queued-prompt"
+      },
+      {
+        "at": 2355,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "UserPromptSubmit",
+          "prompt_id": "38a6c1b6-d068-437b-a160-06d9c4342388",
+          "prompt": "Use the Bash tool to run `sleep 6 && echo e1-queued`. Use no other tools. Reply with just the word one.",
+          "session_id": "queued-1"
+        },
+        "tag": "queued-prompt"
+      },
+      {
+        "at": 3889,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PreToolUse",
+          "prompt_id": "38a6c1b6-d068-437b-a160-06d9c4342388",
+          "tool_name": "Bash",
+          "session_id": "queued-1"
+        },
+        "tag": "queued-prompt"
+      },
+      {
+        "at": 5609,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "UserPromptSubmit",
+          "prompt_id": "38a6c1b6-d068-437b-a160-06d9c4342388",
+          "prompt": "After that, answer only: two.",
+          "session_id": "queued-1"
+        },
+        "tag": "queued-prompt"
+      },
+      {
+        "at": 9979,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PostToolUse",
+          "prompt_id": "38a6c1b6-d068-437b-a160-06d9c4342388",
+          "tool_name": "Bash",
+          "session_id": "queued-1"
+        },
+        "tag": "queued-prompt"
+      },
+      {
+        "at": 10990,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "Stop",
+          "prompt_id": "38a6c1b6-d068-437b-a160-06d9c4342388",
+          "last_assistant_message": "two",
+          "session_id": "queued-1"
+        },
+        "tag": "queued-prompt"
+      },
+      {
+        "at": 14228,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "UserPromptSubmit",
+          "prompt_id": "fedc3bdf-b4cb-44b1-93fe-c84fa9404bca",
+          "prompt": "Count from 1 to 600, one number per line, with no other text. Use no tools.",
+          "session_id": "queued-1"
+        },
+        "tag": "queued-prompt"
+      },
+      {
+        "at": 15047,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "UserPromptSubmit",
+          "prompt_id": "fedc3bdf-b4cb-44b1-93fe-c84fa9404bca",
+          "prompt": "After that, answer only: three.",
+          "session_id": "queued-1"
+        },
+        "tag": "queued-prompt"
+      },
+      {
+        "at": 18358,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "Stop",
+          "prompt_id": "fedc3bdf-b4cb-44b1-93fe-c84fa9404bca",
+          "last_assistant_message": "1\n2\n3\n…",
+          "session_id": "queued-1"
+        },
+        "tag": "queued-prompt"
+      },
+      {
+        "at": 19190,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "Stop",
+          "prompt_id": "77a7f70f-706c-46c5-a7d9-6f330cec8aa3",
+          "last_assistant_message": "three",
+          "session_id": "queued-1"
+        },
+        "tag": "queued-prompt"
+      },
+      {
+        "at": 22931,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "SessionEnd",
+          "prompt_id": "c5484e9d-99b9-4eee-a49a-ab1577670885",
+          "session_id": "queued-1"
+        },
+        "tag": "queued-prompt"
+      }
+    ],
     "registry": [],
     "statuses": []
   }

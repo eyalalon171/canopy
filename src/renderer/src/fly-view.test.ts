@@ -750,7 +750,7 @@ describe("a session's marks as its sidebar card shows them, for Fly's pills (T7-
     expect(marks[0]?.className).toBe('batch-chip gating');
   });
 
-  it('adds asks you, folder gone, the setup mark and new messages, in that order after the chip', () => {
+  it('adds asks you, the setup mark and new messages, in that order after the chip, and no folder gone (T4-65)', () => {
     const waiting: Waiting[] = [
       { kind: 'ask', ask: { id: 'a1', at: 1, caller: { sessionId: 's2' } } as unknown as Ask },
     ];
@@ -765,8 +765,8 @@ describe("a session's marks as its sidebar card shows them, for Fly's pills (T7-
         unseen: (id) => (id === 's2' ? 2 : 0),
       },
     );
-    expect(texts(marks)).toEqual(['1 · clear', 'asks you', 'folder gone', 'setting up', '✉ 2 new']);
-    expect(marks.map((m) => m.kind)).toEqual(['chip', 'asks', 'gone', 'setup', 'messages']);
+    expect(texts(marks)).toEqual(['1 · clear', 'asks you', 'setting up', '✉ 2 new']);
+    expect(marks.map((m) => m.kind)).toEqual(['chip', 'asks', 'setup', 'messages']);
   });
 
   it("names a setup script that changed or failed as the sidebar's card does, and none once it passed", () => {

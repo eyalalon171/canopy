@@ -5,8 +5,6 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import { AUTOCOMPACT_BUFFER_TOKENS } from '../../../src/main/agents/claude/statusline.ts';
-import { ghEnv } from '../../../src/main/first-run.ts';
-import { cliEnv } from '../../../src/main/issues/cli.ts';
 import {
   CHECKS,
   COMPACT_BUFFER_TOKENS,
@@ -1365,8 +1363,8 @@ describe('prompt-argument', () => {
   });
 });
 
-// T5-66: `gh`'s telemetry with Canopy's environment (fixture: the task's run on `gh` 2.106.1, 2026-12-13, signed out;
-// each payload cut to the commands the check reads).
+// T5-66: `gh`'s telemetry with Canopy's environment (fixture: T5-97's run on `gh` 2.106.1, 2026-12-19, signed out;
+// each payload cut to the commands the check reads, and `gh`'s own output dropped).
 describe('gh-telemetry-off', () => {
   const setMark = (f: Fixture, key: string, value: string): Fixture => ({
     ...f,
@@ -1449,16 +1447,16 @@ describe('gh-telemetry-off', () => {
     expect(telemetryCommands('gh version 2.106.1\n')).toBeUndefined();
   });
 
-  // The live check runs `cliEnv`; Node can't load `first-run.ts` (extensionless imports), so `ghEnv`, which the
-  // first-run check's `gh --version` runs with, is held to the same variables here.
-  it('`ghEnv` sets every `gh` variable `cliEnv` sets, to the same value', () => {
-    const user = { GH_TELEMETRY: 'log', GH_NO_UPDATE_NOTIFIER: '0', PATH: '/usr/bin' };
-    const cli = cliEnv(user);
-    const gh = ghEnv(user);
-    const ghKeys = Object.keys(cli).filter((k) => k.startsWith('GH_'));
-    expect(ghKeys).toContain('GH_TELEMETRY');
-    for (const key of ghKeys) expect(gh[key], key).toBe(cli[key]);
-    expect(gh['GH_TELEMETRY']).toBe('false');
+  // T5-97: the first-run check runs `gh --version` with `cliEnv`, which the live check runs it with too.
+  it('fails when `gh --version` under `cliEnv` prints a payload', () => {
+    expect(
+      failed(
+        'gh-telemetry-off',
+        recordingOf('gh-telemetry', (f) => setMark(f, 'versionCanopy', run(PAYLOAD, 0))),
+      ),
+    ).toEqual([
+      'with `cliEnv` over `GH_TELEMETRY=log`, as the first-run check runs it, `gh --version` prints no payload',
+    ]);
   });
 });
 
@@ -1604,7 +1602,8 @@ describe("the checks of Fly's signals fail, naming what differed", () => {
   });
 });
 
-// T7-6: a plan approval, cut from its trial of 2026-12-14 on 2.1.346 (Haiku; the plan file in the session's folder).
+// T7-6: a plan approval, cut from T7-29's run of 2026-12-19 on 2.1.353 (Haiku; *Manual*, then Shift+Tab to plan mode;
+// the plan file in the session's folder).
 describe('fly-plan (T7-6)', () => {
   const setMark = (key: string, value: string | number) => (f: Fixture) => ({
     ...f,
@@ -1641,10 +1640,17 @@ describe('fly-plan (T7-6)', () => {
       'approving on its first choice ends plan mode: the turn ends in another mode',
     ]);
   });
+
+  it('fails on a session launched in plan mode, a path Canopy never takes (T7-29)', () => {
+    const launched = JSON.stringify(['⏸ plan mode on (shift+tab to cycle)']);
+    expect(failed('fly-plan', recordingOf('fly-plan', setMark('footers', launched)))).toEqual([
+      'the session started in *Manual* and was put in plan mode with Shift+Tab, as the user does',
+    ]);
+  });
 });
 
-// Sprint 7.2 (P10): Fly's answers, the shipped way (fixture: the sprint's run on Claude Code 2.1.347, Haiku,
-// 2026-12-15, with the plan's feedback said as the user's).
+// Sprint 7.2 (P10): Fly's answers, the shipped way (fixture: T7-29's run on Claude Code 2.1.353, Haiku, 2026-12-19,
+// session B in *Manual* put in plan mode with Shift+Tab, the plan's feedback said as the user's).
 describe('fly-answer (sprint 7.2)', () => {
   const setMark = (key: string, value: string | number) => (f: Fixture) => ({
     ...f,
@@ -1710,6 +1716,12 @@ describe('fly-answer (sprint 7.2)', () => {
       ),
     });
     expect(failedOn('fly-answer-plan', planMode)).toHaveLength(1);
+    // T7-29: session B launched in plan mode, as before, rather than put there from *Manual*.
+    expect(
+      failedOn('fly-answer-plan', setMark('footersB', JSON.stringify(['⏸ plan mode on']))),
+    ).toEqual([
+      'the session started in *Manual* and was put in plan mode with Shift+Tab, as the user does',
+    ]);
   });
 
   it('fails when a waiting hook ended early, spun, or was left open', () => {
@@ -2138,5 +2150,61 @@ describe('prompt-typed (T5-143)', () => {
     expect(result.assertions.filter((a) => a.verdict !== 'PASS').map((a) => a.verdict)).toEqual([
       'WARN',
     ]);
+  });
+});
+
+// T7-66: a prompt typed while a turn runs (fixture: the task's run on Claude Code 2.1.353, 2026-12-19, its second; the
+// first typed during the reply too late, after its `Stop`).
+describe('queued-prompt (T7-66)', () => {
+  const isStop = (e: ReceivedEvent) => e.payload.hook_event_name === 'Stop';
+  const graded = (rec: ScenarioRecording) =>
+    resultOf('queued-prompt', rec).assertions.map((a) => a.verdict);
+  /** The reply part's two `Stop`s, in order. */
+  const replyStops = (f: Fixture) =>
+    f.events.filter((e) => isStop(e) && e.at > mark(f, 'reply.typedAt'));
+
+  it("passes on the real run: joined during a tool call, its own turn's Stop after a reply", () => {
+    expect(graded(recordingOf('queued-prompt'))).toEqual(['PASS', 'PASS', 'PASS', 'PASS']);
+  });
+
+  it("fails when the queued prompt's Stop has the turn's prompt_id, or a submit of its own comes before it", () => {
+    const sameId = recordingOf('queued-prompt', (f) => {
+      const [first, second] = replyStops(f);
+      if (first === undefined || second === undefined) throw new Error('no Stops');
+      (second.payload as { prompt_id?: unknown }).prompt_id = (
+        first.payload as { prompt_id?: unknown }
+      ).prompt_id;
+      return f;
+    });
+    expect(graded(sameId)).toEqual(['PASS', 'PASS', 'PASS', 'FAIL']);
+    const ownSubmit = recordingOf('queued-prompt', (f) => {
+      const [first] = replyStops(f);
+      if (first === undefined) throw new Error('no Stop');
+      f.events.push({
+        ...first,
+        at: first.at + 1,
+        payload: { hook_event_name: 'UserPromptSubmit', session_id: 'queued-1', prompt: 'x' },
+      });
+      return f;
+    });
+    expect(graded(ownSubmit)).toEqual(['PASS', 'PASS', 'PASS', 'FAIL']);
+  });
+
+  it("fails when the tool call's turn ends twice, and warns when a prompt was typed too late to queue", () => {
+    const twice = recordingOf('queued-prompt', (f) => {
+      const stop = f.events.find(isStop);
+      if (stop === undefined) throw new Error('no Stop');
+      f.events.push({ ...stop, at: stop.at + 1 });
+      return f;
+    });
+    expect(graded(twice)).toEqual(['PASS', 'FAIL', 'PASS', 'PASS']);
+    // The first run's reply part: its submit after the turn's `Stop`.
+    const late = recordingOf('queued-prompt', (f) => {
+      const [first] = replyStops(f);
+      const queued = (e: ReceivedEvent) => e.payload.prompt === 'After that, answer only: three.';
+      if (first === undefined || !f.events.some(queued)) throw new Error('no reply part');
+      return { ...f, events: f.events.map((e) => (queued(e) ? { ...e, at: first.at + 1 } : e)) };
+    });
+    expect(graded(late)).toEqual(['PASS', 'PASS', 'WARN', 'WARN']);
   });
 });

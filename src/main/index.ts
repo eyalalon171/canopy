@@ -213,6 +213,7 @@ import { CANOPY_NEW_CONVERSATION_CHANNELS } from '../shared/api';
 // Sprint 7.4: full-auto (the mode menu, `merge`, `propose` and the shadow count).
 import type { Mode } from '../shared/modes';
 import { mergeCar } from './issues/merge';
+import { MERGE_ISSUES_OFF } from './issues/setting'; // T5-165
 
 // Development runs keep their data in `canopy-dev`, and tests and checks in a folder of their own, packaged or not
 // (sprint 1.2, P10; sprint 4.1, ADR 0016).
@@ -2034,12 +2035,11 @@ async function main(): Promise<void> {
     run: gitExit, // 5.18, P2: the train is built from git objects
     // 7.4, P7: a full-auto lead's merge, only for a repo whose *Issues* is on (ADR 0020, amended), through the
     // user's own CLI.
+    // T5-163: whether that merge may run, for the full-auto lead's *passed* notice.
+    issuesOn: async (repoPath) => (await repos?.get(repoPath))?.issues === true,
     mergeCar: async (repoPath, car) => {
       if ((await repos?.get(repoPath))?.issues !== true) {
-        return {
-          ok: false,
-          reason: "the repo's Issues setting is off, so Canopy runs no `gh` or `glab` for it",
-        };
+        return { ok: false, reason: MERGE_ISSUES_OFF }; // T5-165: named as Canopy's own setting
       }
       const remote = await originRemote(repoPath);
       if (remote === undefined) return { ok: false, reason: "`origin` isn't on GitHub or GitLab" };

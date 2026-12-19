@@ -323,7 +323,7 @@ export async function checkRemovable(
     else {
       const why =
         pr === 'off'
-          ? ' Its pull request isn’t asked about: the repo’s Issues setting is off.'
+          ? ' Its pull request isn’t asked about: Canopy’s own Issues setting for this repo is off (in Canopy’s window: Settings → the repo → Issues; not GitHub’s or GitLab’s issues).' // T5-165
           : pr === 'unknown'
             ? ' Its pull request couldn’t be read.'
             : ' No pull request from it merged at its head.';

@@ -263,12 +263,12 @@ export function useRevealDialog(
  * answer stays at the body's foot (`styles.css`), so the request shows above the buttons.
  */
 function answerOf(dialog: HTMLElement | null): Element | null {
-  if (dialog?.classList.contains(WHOLE) === true) return dialog;
+  if (dialog?.classList.contains(WHOLE_DIALOG) === true) return dialog;
   return dialog?.querySelector('.fly-answer') ?? dialog;
 }
 
-/** The class of a dialog the reveal shows whole (T7-56). */
-const WHOLE = 'fly-hud-whole';
+/** The class of a dialog the reveal shows whole (T7-56; the grown tile's too, T7-65). */
+export const WHOLE_DIALOG = 'fly-hud-whole';
 
 /** The open turn's ask in one line: a message's text, newest delivered to it from its sender, or the prompt (T7-57). */
 function askedText(
@@ -658,7 +658,9 @@ export function FlyHud({
               {card !== undefined && (
                 <div
                   className={
-                    card.dialog?.kind === 'permission' ? `fly-hud-card ${WHOLE}` : 'fly-hud-card'
+                    card.dialog?.kind === 'permission'
+                      ? `fly-hud-card ${WHOLE_DIALOG}`
+                      : 'fly-hud-card'
                   }
                   ref={dialogRef}
                 >

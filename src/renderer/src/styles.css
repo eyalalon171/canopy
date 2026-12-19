@@ -5612,11 +5612,13 @@ button.plan-start-place:hover:not(:disabled) {
 /*
  * T7-25 (spike B; decision 3 as amended): the focused tile grows in place over two columns and two rows, and the grid
  * makes room, so no tile is covered. Its accent border is its ring; past 70% of the window's height its body scrolls
- * under its band (T7-36, `.fly-popout-body`).
+ * under its band (T7-36, `.fly-popout-body`). T7-65: and past the room the overview shows (`--fly-room`, measured in
+ * `FlyOverview.tsx`), which 70% overran at 450 px, but never under a floor that holds a permission card's title and
+ * its Allow and Deny.
  */
 .fly-tile.grown {
   gap: 8px;
-  max-height: 70vh;
+  max-height: max(240px, min(70vh, var(--fly-room, 70vh)));
   overflow: hidden;
   padding: 0 12px 10px;
   background: var(--bg-popover);
@@ -5882,6 +5884,11 @@ button.plan-start-place:hover:not(:disabled) {
   padding: 6px 0;
   background: var(--bg-panel);
   border-top: 1px solid var(--line);
+}
+
+/* T7-65: the grown tile's permission card the same, on the pop-out's colour. */
+.fly-popout-dialog.fly-hud-whole .fly-answer {
+  background: var(--bg-popover);
 }
 
 .fly-turn {

@@ -28,13 +28,3 @@ export function runSemiAuto(
     },
   };
 }
-
-/**
- * T5-155: what a full-auto lead is told of its `merge` and the repo's *Issues* (ADR 0020), which the merge needs: at its
- * batch's start and in `batch`.
- */
-export function mergeIssuesLine(issues: boolean): string {
-  return issues
-    ? "A full-auto merge runs through the user's gh or glab, which needs the repo's Issues setting on: it is on."
-    : "The repo's Issues setting is off, so a full-auto `merge` would stop at its first pull request: ask the user to turn it on in the repo's settings before the merge.";
-}

@@ -25,7 +25,8 @@ import { adoptAsk, type AdoptModel } from '../asks/adopt';
 import type { AskList } from '../asks/list';
 import { itemOf } from '../batch/rule';
 import type { ReportResult, SemiAutoScope } from '../batch/service';
-import { mergeIssuesLine, runSemiAuto } from './semi-auto'; // sprint 7.6; T5-155
+import { runSemiAuto } from './semi-auto'; // sprint 7.6
+import { mergeIssuesLine } from '../issues/setting'; // T5-155; T5-165
 import type { DirectoryEntry } from './directory';
 import type { BatchMode, Mode } from '../../shared/modes'; // sprint 7.4
 import type { ApiRepo, ToolAnswer, ToolDefinition } from './tools';

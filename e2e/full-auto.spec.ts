@@ -168,7 +168,7 @@ test('a full-auto batch: chosen on the start ask, its lead merges the passed tra
     await menu.selectOption('full-auto');
     await soon(asks.locator('.mode-band')).toHaveAttribute('data-mode', 'full-auto');
     await soon(asks.locator('.mode-band')).toContainText(
-      'merges the passed train, in order, with merge commits (needs the repo’s Issues on)',
+      'merges the passed train, in order, with merge commits (needs Canopy’s Issues setting on for this repo)',
     );
     await soon(asks.locator('.mode-band-issues')).toHaveCount(0); // T5-155: Issues is on here
     await clickSoon(asks.getByRole('button', { name: /^Confirm/ }));
@@ -449,14 +449,15 @@ test('a full-auto worker’s push is the user’s alone, and All to manual refus
     await soon(asks.locator('.mode-band-issues')).toHaveCount(0);
     await menu.selectOption('full-auto');
     await soon(asks.locator('.mode-band-issues')).toHaveText(
-      'This repo’s Issues setting is off, so a full-auto merge would stop at its first pull request: turn Issues on in the repo’s settings before the merge, or choose semi-auto.',
+      'Canopy’s Issues setting for this repo (Settings → the repo) is off, so a full-auto merge would stop at its first pull request: turn it on there before the merge, or choose semi-auto.',
     );
     await clickSoon(asks.getByRole('button', { name: /^Confirm/ }));
     await soon(terminal('s2')).toContainText('cwd:', { timeout: 20_000 });
     const log = join(data, 'messages.json');
     const logged = () => (existsSync(log) ? readFileSync(log, 'utf8') : '');
     await poll(logged, 20_000).toContain(
-      "The repo's Issues setting is off, so a full-auto `merge` would stop at its first pull request",
+      // T5-165: named as Canopy's own setting, which a walk's lead read as GitHub's.
+      "Canopy's own Issues setting for this repo (in Canopy's window: Settings → the repo → Issues; not GitHub's or GitLab's issues) is off, so a full-auto `merge` would stop at its first pull request",
     );
 
     // The push: on the card as outside, the lead told nothing.

@@ -682,12 +682,16 @@ test('a running card offers the lead in a repo with an origin and no batch (T5-2
   await page.keyboard.type('prompt lead the batch');
   await page.keyboard.press('Enter');
   await soon(card).toHaveAttribute('data-light', 'working');
-  await page.keyboard.type('/exit');
+  // T4-59, T4-62: the card shows exited from SessionEnd, before its process's exit reaches main. `slowexit` holds
+  // that gap until the spec writes `release`, so *No lead* is picked inside it every run, as the gate's race once did;
+  // main's messages count no session whose light is exited (`runningSessions`), so its notice is queued.
+  const release = join(work, 'unled-exit-release');
+  await page.keyboard.type(`slowexit ${release}`);
   await page.keyboard.press('Enter');
-  // T4-59: the card shows exited from the fake's SessionEnd, before its process's exit reaches main; the notice is
-  // queued either way, as main's messages count no session whose light is exited (`runningSessions`, unit-tested).
   await soon(card).toHaveAttribute('data-light', 'exited');
   await soon(mark).toBeVisible();
+  // The race happened: the light is exited and the process still runs (its pane says nothing of an exit).
+  await expect(page.locator('.pane-header .exited')).toHaveCount(0);
   await pickFromNextMenu(app, 'No lead — branches merge one at a time');
   await card.click({ button: 'right' });
   await soon(mark).toHaveCount(0);
@@ -696,9 +700,14 @@ test('a running card offers the lead in a repo with an origin and no batch (T5-2
     'Activity — its turns and calls',
   ]);
   const log = join(data, 'messages.json');
-  await poll(() => (existsSync(log) ? readFileSync(log, 'utf8') : ''), 10_000).toMatch(
-    /"text": "The user picked No lead[^"]*",\s*"status": "queued"/,
-  );
+  const queued = /"text": "The user picked No lead[^"]*",\s*"status": "queued"/;
+  await poll(() => (existsSync(log) ? readFileSync(log, 'utf8') : ''), 10_000).toMatch(queued);
+  await expect(page.locator('.pane-header .exited')).toHaveCount(0); // still inside the gap
+
+  // The exit comes after, and the notice stays queued.
+  writeFileSync(release, '');
+  await soon(page.locator('.pane-header .exited')).toHaveText('exited with code 0');
+  expect(readFileSync(log, 'utf8')).toMatch(queued);
 
   expect(problems).toEqual([]);
   await app.close();

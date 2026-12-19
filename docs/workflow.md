@@ -107,10 +107,21 @@ the skills and `plugin/reference/conventions.md`; its sprint file's Log has the 
     data, `{ "steps": {…}, "claude": {…} }`, which Claude saves after each `db_write` of a mark and each `db_list` of
     the user's, so a `step` line names the page's next open step, once until its mark changes (T4-82, 2026-12-18);
     `--steps` without it exits 2. At the Monitor's expiry it runs again with `--since <HH:MM of its last line>`.
+    **The Monitor runs the watch with nothing after it** (T4-96, 2026-12-19): no `| grep` or other filter. In
+    Claude Code's shell `grep` is its own ugrep, which held each burst's last line until the next one came, even with
+    `--line-buffered`: T4-89's lines reached the walk up to 10 minutes late, while the watch itself had printed them at
+    once. `pnpm walk` writes no warning a filter would drop.
+    **A step that wants a `(queued mid-turn)` line asks for a turn with tool calls** (reads or a command), with the
+    second prompt typed while one runs (T4-96, 2026-12-19): a prompt typed during a turn with none waits for its end
+    and runs as a turn of its own, a plain `prompt` line, as T4-89's step E1 found.
   - **A stop:** `walk/failure` written, `pnpm walk notify "<step and what failed>"`, and the chat message.
   - **A step's text fixed mid-walk:** `db_list` of `steps`, `claude` and `walk` saved to a scratch file, `steps.json`
     edited and republished alone (`publish_files` with only it), the lists read again and compared, then
     `walk/notice` and the chat say what changed.
+  - **The walk's end keeps its evidence** (T4-91, 2026-12-19): before the data folder goes, a copy of its
+    `batch.json` and `activity/` (no transcripts: they carry local paths and private text) goes in the walk's scratch
+    folder, kept until its follow-ups are fixed, so a fix's fixture is cut from the real files. T4-81's folder was
+    removed first, and T4-82's fixtures were rebuilt from the watch's printed lines.
 - **Licence notices in the build** (maintainer, 2026-12-06, sprint 2.5): for each piece of third-party code the sprint adds,
   `pnpm exec electron-vite build`, and `out/` still contains its notice (`CLAUDE.md` → *Third-party code*).
 

@@ -1686,6 +1686,9 @@ const DRIVES: Record<Scenario, Drive> = {
   // T5-143: a first command typed, not sent, after a failed or skipped setup. No prompt, no tokens.
   'prompt-typed': promptTypedDrive,
 
+  // T7-66: a prompt typed while a turn runs, which Claude Code queues: during a tool call, and during a reply.
+  'queued-prompt': queuedPromptDrive,
+
   /**
    * Which `env` a session runs with when its launch environment and the folder's two settings files set the same
    * keys (T2-26 trial on 2.1.340). Its status line, run at start, first writes what it got; no prompt, no tokens.
@@ -1998,7 +2001,9 @@ const DRIVES: Record<Scenario, Drive> = {
   },
 
   /**
-   * T7-6: a plan approval (`ExitPlanMode`), approved on its first choice, as Fly's plan card reads it. Claude Code
+   * T7-6: a plan approval (`ExitPlanMode`), approved on its first choice, as Fly's plan card reads it. The session
+   * starts in *Manual* (`--permission-mode manual`) and is put in plan mode with Shift+Tab, as the user does and as
+   * `fly-approve`'s are (T7-29): Canopy never launches `--permission-mode plan`. Claude Code
    * saves each plan under the user's `~/.claude/plans/` unless `plansDirectory` names a folder inside the project, so
    * this session's own `--settings` names `e1-plans` (no settings file every session reads). It runs in
    * `fly-dialogs`' folder, trusted already: a new one would add a folder-trust entry to `~/.claude.json`. Marks
@@ -2007,6 +2012,7 @@ const DRIVES: Record<Scenario, Drive> = {
    */
   async 'fly-plan'(d) {
     const folder = join(dirname(d.cwd), 'check-fly-dialogs');
+    mkdirSync(folder, { recursive: true }); // run alone (`--only`), before `fly-dialogs` made it
     const plans = join(folder, PLANS_DIRECTORY);
     rmSync(plans, { recursive: true, force: true });
     d.writeSettings({}, (settings) => {
@@ -2018,8 +2024,9 @@ const DRIVES: Record<Scenario, Drive> = {
     const id = randomUUID();
     d.mark('id', id);
     const launchedAt = now();
-    const session = d.launch(['--session-id', id, '--permission-mode', 'plan'], 'A', {}, folder);
+    const session = d.launch(['--session-id', id, '--permission-mode', 'manual'], 'A', {}, folder);
     await d.ready(session, launchedAt, id);
+    d.mark('footers', JSON.stringify(await toPlanMode(session, 'A')));
 
     const planAt = now();
     await session.type(
@@ -2030,7 +2037,7 @@ const DRIVES: Record<Scenario, Drive> = {
       planAt,
     );
     d.mark('planAt', planAt);
-    // The approval shows while the hook is out; its first choice ("Yes, and use auto mode" on 2.1.346) approves.
+    // The approval shows while the hook is out; its first choice approves.
     await session.waitForScreen((s) => PLAN_APPROVAL.test(s), DIALOG_TIMEOUT);
     d.mark('planShown', 'yes');
     await delay(500);
@@ -2061,12 +2068,14 @@ const DRIVES: Record<Scenario, Drive> = {
    * listener (`listenForHooks`), each reply is the adapter's (`answerRequest`), and each prompt is sent by `sendPrompt`.
    * Session A, in `default` mode: a `touch` allowed with a session rule Claude offered (`addDirectories` and
    * `setMode` for a `touch` in every saved run on 2.1.346–2.1.347; `setMode` is never picked here); a question answered with a pick and typed text; and while the question waits, one waiting hook's
-   * processes and CPU over a minute (P12). Session B, in `plan` mode: a plan sent back with feedback, then approved
+   * processes and CPU over a minute (P12). Session B, in *Manual* put in plan mode with Shift+Tab as `fly-approve`'s
+   * (T7-29): a plan sent back with feedback, then approved
    * with edits accepted, after which its file is written with no prompt. In `fly-dialogs`' folder, trusted already;
    * `~/.claude.json`'s keys, the folder's settings files and `~/.claude/plans/` are read before and after.
    */
   async 'fly-answer'(d) {
     const folder = join(dirname(d.cwd), 'check-fly-dialogs');
+    mkdirSync(folder, { recursive: true }); // run alone (`--only`), before `fly-dialogs` made it
     for (const file of ['e1-answer-1.txt', 'e1-plan-done.txt']) {
       rmSync(join(folder, file), { force: true });
     }
@@ -2227,8 +2236,9 @@ const DRIVES: Record<Scenario, Drive> = {
       const idB = randomUUID();
       d.mark('idB', idB);
       launchedAt = now();
-      const b = d.launch(['--session-id', idB, '--permission-mode', 'plan'], 'B', {}, folder);
+      const b = d.launch(['--session-id', idB, '--permission-mode', 'manual'], 'B', {}, folder);
       await d.ready(b, launchedAt, idB);
+      d.mark('footersB', JSON.stringify(await toPlanMode(b, 'B')));
       const planAt = await send(
         b,
         'Make a one-line plan to create the file e1-plan-done.txt containing hi, and ask me to approve it. Use no tools but the plan file and ExitPlanMode.',
@@ -2583,7 +2593,8 @@ const GH_TELEMETRY_DROPPED: ReadonlySet<string> = new Set([
  * Whether `gh` records telemetry when Canopy runs it (T5-66; T5-56 found it on by default in 2.106.1). `gh issue
  * list` with Canopy's own arguments, environment and runner, three ways, with `GH_TELEMETRY=log`, which prints the
  * payload instead of sending it: on its own (the payload shows, so `gh` still reads the variable), under `cliEnv` (no
- * payload: Canopy's `false` wins), and `gh --version`, the first-run check's form. `gh` is signed out: an empty config
+ * payload: Canopy's `false` wins), and `gh --version`, the first-run check's form, on its own and under `cliEnv`, the
+ * environment the first-run check runs it with (T5-97). `gh` is signed out: an empty config
  * folder and no token, so `issue list` stops before the network (exit 4, trial 2026-12-13) and still records its
  * event; its state folder, where it keeps a device id, is a temporary one too. Every run goes through a local proxy
  * that refuses all it's sent and notes each connection, so nothing leaves the machine and the check says if one tried.
@@ -2629,6 +2640,7 @@ async function ghTelemetryDrive(d: Driver): Promise<void> {
     await run('logOnly', listArgs(GITHUB), env);
     await run('canopyEnv', listArgs(GITHUB), canopy);
     await run('versionLog', ['--version'], env);
+    await run('versionCanopy', ['--version'], canopy);
     // A sender that outlives its `gh` would connect after it exits.
     await delay(2000);
     d.mark('connections', JSON.stringify(connections));
@@ -3201,8 +3213,24 @@ function footerOf(session: PtySession): string {
   );
 }
 
+/**
+ * Shift+Tab until the footer says plan mode, as the user puts a *Manual* session there: gives each footer on the way,
+ * and throws when plan mode never shows. `fly-plan`, `fly-answer` and `fly-approve` all reach plan mode this way (T7-29).
+ */
+async function toPlanMode(session: PtySession, label: string): Promise<string[]> {
+  const footers = [footerOf(session)];
+  for (let i = 0; i < 6 && !PLAN_FOOTER.test(footers.at(-1) ?? ''); i++) {
+    session.press('\x1b[Z');
+    await delay(600);
+    footers.push(footerOf(session));
+  }
+  if (!PLAN_FOOTER.test(footers.at(-1) ?? '')) throw new Error(`${label}: never in plan mode`);
+  return footers;
+}
+
 async function flyApproveDrive(d: Driver): Promise<void> {
   const folder = join(dirname(d.cwd), 'check-fly-dialogs');
+  mkdirSync(folder, { recursive: true }); // run alone (`--only`), before `fly-dialogs` made it
   const files = FLY_APPROVE_LAUNCHES.flatMap(([label]) => [
     `e1-approve-${label}-1.txt`,
     `e1-approve-${label}-2.txt`,
@@ -3287,15 +3315,7 @@ async function flyApproveDrive(d: Driver): Promise<void> {
         folder,
       );
       await d.ready(session, launchedAt, id);
-      // Shift+Tab until the footer says plan mode, each footer on the way recorded.
-      const footers = [footerOf(session)];
-      for (let i = 0; i < 6 && !PLAN_FOOTER.test(footers.at(-1) ?? ''); i++) {
-        session.press('\x1b[Z');
-        await delay(600);
-        footers.push(footerOf(session));
-      }
-      d.mark(`${label}:footers`, JSON.stringify(footers));
-      if (!PLAN_FOOTER.test(footers.at(-1) ?? '')) throw new Error(`${label}: never in plan mode`);
+      d.mark(`${label}:footers`, JSON.stringify(await toPlanMode(session, label)));
 
       const planAt = now();
       d.mark(`${label}:planAt`, planAt);
@@ -3622,4 +3642,59 @@ function shownWhole(screen: string, text: string): string {
   let n = 0;
   while (n < want.length && shown[head + n] === want[n]) n += 1;
   return `${String(n)} of ${String(want.length)} characters from the head, then ${JSON.stringify(shown.slice(head + n, head + n + 40))}`;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// T7-66 (T4-89's walk, step E1): a prompt typed while a turn runs, which Claude Code shows queued and runs after. Once
+// during a turn's tool call, and once during a turn with no tools, as it replies. In `check-background`'s folder, trusted
+// already, the tool's command allowed by the scenario's own `--settings`, so no dialog takes the typed keys.
+
+const QUEUED_COMMAND = 'sleep 6 && echo e1-queued';
+
+async function queuedPromptDrive(d: Driver): Promise<void> {
+  d.writeSettings({}, (settings) => {
+    settings['permissions'] = { allow: [`Bash(${QUEUED_COMMAND})`] };
+  });
+  const folder = join(dirname(d.cwd), 'check-background');
+  mkdirSync(folder, { recursive: true });
+  const id = randomUUID();
+  d.mark('id', id);
+  const launchedAt = now();
+  const session = d.launch(['--session-id', id], 'A', {}, folder);
+  d.mark('pid', session.pid);
+  await d.ready(session, launchedAt, id);
+  const stopSaying = (word: string) => (p: HookPayload) =>
+    p.hook_event_name === 'Stop' &&
+    new RegExp(`\\b${word}\\b`, 'i').test(
+      ((m) => (typeof m === 'string' ? m : ''))(
+        (p as { last_assistant_message?: unknown }).last_assistant_message,
+      ),
+    );
+
+  // During a tool call: typed once the command's `PreToolUse` came, while it sleeps.
+  const toolAt = now();
+  d.mark('tool.typedAt', toolAt);
+  await session.type(
+    `Use the Bash tool to run \`${QUEUED_COMMAND}\`. Use no other tools. Reply with just the word one.`,
+  );
+  await d.hook((p) => p.hook_event_name === 'PreToolUse' && p.tool_name === 'Bash', toolAt);
+  await delay(1500);
+  d.mark('tool.queuedAt', now());
+  await session.type('After that, answer only: two.');
+  const twoStop = await d.hook(stopSaying('two'), toolAt);
+  d.mark('tool.endAt', twoStop.at);
+  await delay(3000);
+
+  // During a reply with no tools: typed 0.6 s after the turn's `UserPromptSubmit`, as it writes.
+  const replyAt = now();
+  d.mark('reply.typedAt', replyAt);
+  await session.type('Count from 1 to 600, one number per line, with no other text. Use no tools.');
+  const submitted = await d.hook((p) => p.hook_event_name === 'UserPromptSubmit', replyAt);
+  await delay(Math.max(0, submitted.at + 600 - now()));
+  d.mark('reply.queuedAt', now());
+  await session.type('After that, answer only: three.');
+  const threeStop = await d.hook(stopSaying('three'), replyAt);
+  d.mark('reply.endAt', threeStop.at);
+  await delay(3000);
+  await d.exit(session);
 }

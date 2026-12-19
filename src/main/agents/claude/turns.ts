@@ -7,6 +7,12 @@
  * `last_assistant_message`, beside `background_tasks`; an Esc fires no hook, and the state rule ends that turn from the
  * registry (`state.ts`). A turn opens at a `UserPromptSubmit` while none is open, and everything until its end counts
  * to it: a message joining a running turn submits a prompt of its own, which doesn't start another.
+ *
+ * T7-66, measured in e1's `queued-prompt` (2.1.353, 2026-12-19): a prompt typed while a turn runs is submitted at once,
+ * with the running turn's `prompt_id`. During a tool call it joins that turn: the tool's `PostToolUse` follows, and the
+ * turn's one `Stop` answers it. Typed while the turn only replies, Claude Code runs it after: the turn's `Stop`, then a
+ * `Stop` with a `prompt_id` of its own and no `UserPromptSubmit` before it. So such a prompt waits, and opens a turn at
+ * the first hook of a `prompt_id` no turn had, unless a tool's result in its own turn came after it.
  */
 import { randomUUID } from 'node:crypto';
 
@@ -51,6 +57,21 @@ interface Open {
   readonly tools: Map<string, Tally>;
   readonly files: Set<string>;
 }
+
+/** A prompt submitted while a turn was open (T7-66), as typed, and that turn's id. */
+interface Queued {
+  readonly prompt: string;
+  readonly during: string;
+}
+
+/** The hooks that carry a turn's `prompt_id` and count to it; a queued prompt's turn opens at the first (T7-66). */
+const TURN_HOOKS: ReadonlySet<string> = new Set([
+  'PreToolUse',
+  'PostToolUse',
+  'PostToolUseFailure',
+  'Stop',
+  'StopFailure',
+]);
 
 /** A turn that ended, kept until the next opens: a later cost report or `Stop` updates it. */
 interface Ended {
@@ -121,6 +142,8 @@ export class TurnTracker {
   conversation = '';
   #open: Open | undefined;
   #ended: Ended | undefined;
+  /** Prompts submitted while a turn was open, that no tool's result joined to it (T7-66). */
+  #queued: Queued[] = [];
   /** The last cost the status line reported, per conversation. */
   readonly #costs = new Map<string, number>();
   /**
@@ -138,9 +161,13 @@ export class TurnTracker {
   /** A hook of the conversation the session holds now. */
   hook(hook: HookPayload): void {
     const event = hook as TurnHook;
+    if (this.#open === undefined) this.#startQueued(event);
     switch (event.hook_event_name) {
       case 'UserPromptSubmit':
         if (this.#open === undefined) this.#start(event);
+        else if (typeof event.prompt === 'string') {
+          this.#queued.push({ prompt: event.prompt, during: this.#open.id });
+        }
         return;
       case 'PreToolUse': {
         const open = this.#open;
@@ -152,7 +179,11 @@ export class TurnTracker {
         if (path !== undefined) open.files.add(path);
         return;
       }
+      case 'PostToolUse':
+        this.#joined();
+        return;
       case 'PostToolUseFailure':
+        this.#joined();
         if (this.#open !== undefined && event.tool_name !== undefined) {
           tally(this.#open.tools, event.tool_name).failed += 1;
         }
@@ -193,6 +224,7 @@ export class TurnTracker {
 
   /** The session switched to a new, empty conversation (`/clear`, a new launch): it has cost nothing yet. */
   newConversation(conversation: string): void {
+    this.#queued = [];
     this.#costs.set(conversation, 0);
   }
 
@@ -209,20 +241,52 @@ export class TurnTracker {
 
   /** The state rule ended the turn with no word from the agent (an Esc). */
   stateEnded(): void {
-    if (this.#open !== undefined) this.#end('stopped', undefined);
+    // Only a turn it ends drops the prompts queued in it: the light ends at every `Stop` too, before a queued one runs.
+    if (this.#open === undefined) return;
+    this.#queued = [];
+    this.#end('stopped', undefined);
   }
 
   /** The process ended. */
   exit(): void {
+    this.#queued = [];
     if (this.#open !== undefined) this.#end('exited', undefined);
   }
 
-  #start(event: TurnHook): void {
+  /** A prompt submitted before a tool's result in its own turn joined that turn (T7-66). */
+  #joined(): void {
+    const open = this.#open;
+    if (open !== undefined) this.#queued = this.#queued.filter((q) => q.during !== open.id);
+  }
+
+  /**
+   * A prompt queued during the last turn runs now (T7-66): a turn's hook with a `prompt_id` the last turn didn't have
+   * opens its turn, from when the last one ended.
+   */
+  #startQueued(event: TurnHook): void {
+    const queued = this.#queued[0];
+    if (
+      queued === undefined ||
+      !TURN_HOOKS.has(event.hook_event_name) ||
+      event.prompt_id === undefined ||
+      event.prompt_id === this.#ended?.open.promptId
+    ) {
+      return;
+    }
+    this.#queued.shift();
+    this.#start(
+      { ...event, prompt: queued.prompt, prompt_id: event.prompt_id },
+      this.#ended?.record.endedAt,
+    );
+  }
+
+  #start(event: TurnHook, startedAt = this.now()): void {
+    if (event.hook_event_name === 'UserPromptSubmit') this.#queued = [];
     this.#ended = undefined;
     const open: Open = {
       id: this.newId(),
       promptId: event.prompt_id,
-      startedAt: this.now(),
+      startedAt,
       prompt: typeof event.prompt === 'string' ? shownPrompt(event.prompt) : '',
       from: turnFrom(typeof event.prompt === 'string' ? event.prompt : ''),
       conversation: this.conversation,
