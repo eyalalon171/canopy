@@ -65,6 +65,10 @@
 #   clear     /clear: a new, empty conversation with a new id
 #   resume <id>  /resume <id>: switches to that conversation (one with earlier prompts)
 #   /exit     SessionEnd, then exits 0
+#   slowexit <path>  `/exit` with its gap held: SessionEnd, then the process stays until the spec writes <path>, then
+#             exits 0 (T4-62). Measured on the real one (sprint 0.2 Log): `/exit` → SessionEnd about 0.7 s, the
+#             process's exit about 1.4 s, so a light reads exited from SessionEnd before the exit reaches main. A
+#             race-maker of that order, the gap T4-59's race met under load
 #   prompt <text>  UserPromptSubmit with that prompt, the row's label (no quotes or backslashes) → working
 #   edit <file>  an Edit of <file>, relative to its folder (no quotes or backslashes): PreToolUse naming its absolute
 #             path, with the folder resolved as the disk has it (`/private/var/…` for a session started in
@@ -658,6 +662,11 @@ process.stdout.write("allowed: "+((s.permissions&&s.permissions.allow)||[]).join
       # No prompt after it: the screen ends as Claude Code left it.
       return 1 ;;
     /exit) hook SessionEnd ',"reason":"prompt_input_exit"'; rm -f "$registry/$$.json"; exit 0 ;;
+    slowexit\ /*)
+      hook SessionEnd ',"reason":"prompt_input_exit"'
+      while [ ! -e "${line#slowexit }" ]; do sleep 0.05; done
+      rm -f "$registry/$$.json"
+      exit 0 ;;
   esac
   return 0
 }
