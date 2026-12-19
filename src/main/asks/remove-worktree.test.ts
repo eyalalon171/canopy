@@ -125,7 +125,10 @@ describe('remove_worktree: its checks, in order', () => {
     const { w, asked } = world();
     const reason = await checkRemovable(w, paths.repo, BRANCH);
     expect(reason).toContain(`${BRANCH} isn’t merged: its head isn’t in origin/main`);
-    expect(reason).toContain('Issues setting is off');
+    // T5-165: named as Canopy's own setting, which a session must not read as GitHub's.
+    expect(reason).toContain(
+      ' Its pull request isn’t asked about: Canopy’s own Issues setting for this repo is off (in Canopy’s window: Settings → the repo → Issues; not GitHub’s or GitLab’s issues).',
+    );
     expect(asked).toEqual([BRANCH]);
   });
 

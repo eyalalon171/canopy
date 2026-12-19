@@ -34,6 +34,8 @@ export interface BatchDeps {
   readonly run: GitRun;
   /** Sprint 7.4 (P7): one car of a full-auto train merged through the user's own CLI. */
   readonly mergeCar?: BatchWorld['mergeCar'];
+  /** T5-163: whether the repo's *Issues* is on, which that merge needs, for the full-auto lead's *passed* notice. */
+  readonly issuesOn?: BatchWorld['issuesOn'];
 }
 
 export interface Batch {
@@ -68,6 +70,7 @@ export async function registerBatch(deps: BatchDeps): Promise<Batch> {
       ...(deps.leadChanged === undefined ? {} : { leadChanged: deps.leadChanged }), // 5.19
       run: deps.run, // 5.18, P2
       ...(deps.mergeCar === undefined ? {} : { mergeCar: deps.mergeCar }), // 7.4, P7
+      ...(deps.issuesOn === undefined ? {} : { issuesOn: deps.issuesOn }), // T5-163
     },
     kept.branches,
     kept.trains,
