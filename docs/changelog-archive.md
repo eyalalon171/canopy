@@ -4,6 +4,17 @@ The roadmap's Changelog entries past its newest 25, newest first (the follow-ups
 close moves each entry here as the roadmap's Changelog passes 25. Nothing reads this file but people and sessions
 looking something up.
 
+### 2026-12-15 — the batch of 2026-12-15 closed, without 7.2
+- reshape: 7.2 fly-answer stays 🟡 (#189), dropped from the train: its answering hook's tests time out on Linux, where the hook gets no reply through OpenBSD's `nc`; it merges on its own once fixed, with its rows and follow-ups (maintainer)
+- reshape: T7-16 🟢 with T7-15 and T7-17 folded in (#196): *N later* opens the inbox with *Later* open while nothing else waits; *Fly* reopens on the row it closed on; the rail's foot shows the plan's 5-hour and week bars
+- fix: T4-39 🟢 with T5-111 folded in (#195): *Activity* lost a turn's calls when a read met the store mid-flush; a turn the user didn't start names who did
+- fix: T5-94 🟢 (#192): in a repo listed through a link, *Start* on an existing worktree and *New session*'s existing-worktree choice join its row
+- reshape: T5-109 🟢 (#191), the old lead told when *Make this the repo's lead* moves the lead; T5-112 🟢 (#193), *No lead* on a stopped lead's card
+- reshape: T4-37 🟢 (#194), `vitest related` finds the tests that read a changed fixture; `docs/workflow.md`'s stop-gap for `tools/` dropped
+- meta: T5-113 🟢 (#190), `/canopy:plan-batch`, a read-only skill that proposes the next batch on one page and ends with the `/canopy:batch` line to type
+- reshape: T4-42's final text, each item's manual check; 7.2's part waits for its merge
+- add: T4-43 ⚪ (`tools/transcript`'s fixtures and `related`), T4-44 ⚪ (a flaky *Restart* step in `canopy-session.spec.ts`), T5-114 ⚪ (`join` tells the old lead nothing), T5-115 ⚪ (a stopped card's name squeezed by its chip)
+
 ### 2026-12-15 — the batch of 2026-12-15
 - reshape: the batch of 2026-12-15, sprint 7.2 fly-answer 🟡 and six tasks 🟡 (T4-37, T5-113, T4-39, T5-94, T5-109, T5-112, T7-16), a train of eight with the lead's plan branch last; T7-15 folded into T7-16, T5-111 into T4-39, T4-41's walk into T4-42 (maintainer)
 - add: T4-42 ⚪, the batch's manual checks
