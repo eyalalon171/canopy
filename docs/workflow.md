@@ -65,6 +65,10 @@ the skills and `plugin/reference/conventions.md`; its sprint file's Log has the 
   that needs the built app goes in the batch's manual-check row.
 - **The batch's manual-check row is a watched walk** (maintainer, 2026-12-18, sprint 4.5): walked after the whole batch
   is on `main`, in one `pnpm dist` build of it, with the lead watching it as *sprint-close*'s *A watched walk* says.
+- **A Canopy text that looks wrong is checked against `main` before it becomes a row** (2026-12-19, T5-169): the
+  lead runs in the maintainer's `pnpm dev` Canopy, whose main process keeps the code it started with, so its notices
+  can predate fixes already on `main`. `git grep` the words on `origin/main`; when they're gone there, the finding is
+  the running Canopy's age, not a fault. T5-169's *semi-auto* cleanup words were T5-154's, fixed a batch earlier.
 - **The retro** (maintainer, 2026-12-12) is measured against the [batch-flow brief](research/briefs/batch-flow-design-brief.md)'s *Success
   measures*: time from the last *ready* to the last merge, full gate runs, messages per task, asks, false notices. It
   goes in `docs/batches/<date>.md`, one file per batch, written as public (no personal data, no local paths), and its
