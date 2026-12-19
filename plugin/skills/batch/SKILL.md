@@ -92,11 +92,9 @@ hand.
      origin/<default>` there, and leave the merged branch's deletion to the cleanup. **The name is one no pull
      request has had** (`gh pr list --state all --head plan-<date>-<n>`, or the host's own; else the default
      branch's merge commits): a merged branch is deleted, so an open-branch check misses it, and a reused name makes
-     *merged when its PR is* find two PRs. **Name it to
-     Canopy** with `train` (`action: own`, `branch: plan-<date>`) once the lead's first `start_sessions` made it the
-     repo's lead (in its own folder, the branch counts with no name given). Mark each item's row 🟡, add the
-     manual-check row, commit, push, and open a draft PR. Canopy counts the lead's `plan-*` branch in the train,
-     last, and starts no session in its worktree.
+     *merged when its PR is* find two PRs. Mark each item's row 🟡, add the manual-check row, commit, push, and open
+     a draft PR. Once it's named to Canopy (after the start, below), Canopy counts the lead's `plan-*` branch in the
+     train, last, and starts no session in its worktree.
    - **One `start_sessions` call**, one entry per item: `item` its id, `where: new_worktree`, and `prompt` its start
      command (`/canopy:sprint-start <id>` or `/canopy:task start <id>`) followed, on the same line, by its boundary,
      the branches it merges after, its close (the checks it runs, then a push, and its check reported with `gate`,
@@ -120,6 +118,10 @@ hand.
    - Read the ask's outcome (a notice from Canopy): each session's name, or why it didn't start. Then read `batch`
      and **check that each started branch is `batched`**: one that joined nothing (the outcome says why) is adopted
      (step 3) or restarted. `batch`'s `lead` names the repo's lead; the session that became it is told so.
+   - **Then name the plan branch to Canopy** with `train` (`action: own`, `branch: plan-<date>`; in its own folder,
+     the branch counts with no name given), **once the start's outcome notice names this session the lead**, or
+     `batch` already did before the ask. Not right after the ask: it only waits for the user's *Confirm*, the session
+     leads nothing yet, and Canopy refuses `own` to any session but the repo's lead.
 
 3. **Watch.**
    - Answer what a worker raises. A choice inside a task is the user's, asked by the worker. One across branches (a
@@ -217,12 +219,18 @@ hand.
    - **Failed:** when the failure plainly belongs to one branch (the failing test or file is in its diff), drop it
      (`train`, `action: drop`, with the reason its session is told) and gate the rest once. Otherwise **bisect by
      halves**: `train` `build` with the first half of its branches, gate it, and go on halving until the failing
-     branch is found; then drop it. A branch that waits on a dropped one drops with it. The rest merge.
+     branch is found; then drop it. A branch that waits on a dropped one drops with it. The rest merge. **Between a
+     failed gate and the fix's push (or the drop), the lead commits nothing on its own branch either**: a failed train
+     is still out, and the moved head only rebuilds it with the same failing branch, to gate again for nothing. A row
+     that comes up meanwhile waits for the merge, as above.
 
 6. **Merge.** **In a full-auto batch**, once the train passed, call `merge` with no question: Canopy merges each PR
    in the train's order with `git fetch origin` after each, and its outcome comes as a notice (merged, with the
    trees compared; or where it stopped and why, which the lead tells the user). Nothing is merged by hand in a
-   full-auto batch. **In a manual or semi-auto batch**, once the train passed, ask the user **once** to merge its
+   full-auto batch. **A full-auto `merge` needs Canopy's own *Issues* setting for this repo on** (in Canopy's window:
+   *Settings* → the repo → *Issues*). It is Canopy's setting, not GitHub's or GitLab's issues: don't check the host
+   for it. When `batch` or a notice says it's off, ask the user to turn it on there before calling `merge`. **In a
+   manual or semi-auto batch**, once the train passed, ask the user **once** to merge its
    PRs, naming them in the train's order. Ask it with the question tool (`AskUserQuestion` in Claude Code), not in a
    reply's text: it then waits in the session's dialog, where Canopy's Fly page shows it as a question with its
    options. On the yes, merge each PR in that order with the repo's merge style for its kind, and `git fetch origin`
@@ -244,7 +252,9 @@ hand.
 
 7. **Clean up.** One `remove_worktrees` ask, with each merged branch deleted (the user's third *Confirm*; in a
    semi-auto or full-auto batch it runs with none, unless a row names a changed local copy, below), which ends the
-   workers' sessions.
+   workers' sessions. **Only the batch's own worktrees go in it**: a worktree outside the batch (an earlier batch's,
+   a branch never adopted) goes in a `remove_worktrees` ask of its own, since one row outside the batch makes the
+   whole ask wait for the user's *Confirm* in a semi-auto or full-auto batch.
    - **First, the files Canopy would refuse.** List each worktree's ignored files beyond the rebuildable ones
      (installed dependencies, build output, caches) and links to the main folder: `git -C <wt> status --porcelain
      --ignored`, as `/canopy:worktree`'s removal does. **Leave out what Canopy's ask decides itself**: a file the main
