@@ -2140,3 +2140,60 @@ describe('prompt-typed (T5-143)', () => {
     ]);
   });
 });
+
+// T7-66: a prompt typed while a turn runs (fixture: the task's run on Claude Code 2.1.353, 2026-12-19, its second; the
+// first typed during the reply too late, after its `Stop`).
+describe('queued-prompt (T7-66)', () => {
+  const isStop = (e: ReceivedEvent) => e.payload.hook_event_name === 'Stop';
+  const graded = (rec: ScenarioRecording) =>
+    resultOf('queued-prompt', rec).assertions.map((a) => a.verdict);
+  /** The reply part's two `Stop`s, in order. */
+  const replyStops = (f: Fixture) =>
+    f.events.filter((e) => isStop(e) && e.at > mark(f, 'reply.typedAt'));
+
+  it("passes on the real run: joined during a tool call, its own turn's Stop after a reply", () => {
+    expect(graded(recordingOf('queued-prompt'))).toEqual(['PASS', 'PASS', 'PASS', 'PASS']);
+  });
+
+  it("fails when the queued prompt's Stop has the turn's prompt_id, or a submit of its own comes before it", () => {
+    const sameId = recordingOf('queued-prompt', (f) => {
+      const [first, second] = replyStops(f);
+      if (first === undefined || second === undefined) throw new Error('no Stops');
+      (second.payload as { prompt_id?: unknown }).prompt_id = (
+        first.payload as { prompt_id?: unknown }
+      ).prompt_id;
+      return f;
+    });
+    expect(graded(sameId)).toEqual(['PASS', 'PASS', 'PASS', 'FAIL']);
+    const ownSubmit = recordingOf('queued-prompt', (f) => {
+      const [first] = replyStops(f);
+      if (first === undefined) throw new Error('no Stop');
+      f.events.push({
+        ...first,
+        at: first.at + 1,
+        payload: { hook_event_name: 'UserPromptSubmit', session_id: 'queued-1', prompt: 'x' },
+      });
+      return f;
+    });
+    expect(graded(ownSubmit)).toEqual(['PASS', 'PASS', 'PASS', 'FAIL']);
+  });
+
+  it("fails when the tool call's turn ends twice, and warns when a prompt was typed too late to queue", () => {
+    const twice = recordingOf('queued-prompt', (f) => {
+      const stop = f.events.find(isStop);
+      if (stop === undefined) throw new Error('no Stop');
+      f.events.push({ ...stop, at: stop.at + 1 });
+      return f;
+    });
+    expect(graded(twice)).toEqual(['PASS', 'FAIL', 'PASS', 'PASS']);
+    // The first run's reply part: its submit after the turn's `Stop`.
+    const late = recordingOf('queued-prompt', (f) => {
+      const [first] = replyStops(f);
+      const queued = f.events.find((e) => e.payload.prompt === 'After that, answer only: three.');
+      if (first === undefined || queued === undefined) throw new Error('no reply part');
+      queued.at = first.at + 1;
+      return f;
+    });
+    expect(graded(late)).toEqual(['PASS', 'PASS', 'WARN', 'WARN']);
+  });
+});

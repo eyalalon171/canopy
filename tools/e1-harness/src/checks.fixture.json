@@ -8373,5 +8373,152 @@
     "events": [],
     "registry": [],
     "statuses": []
+  },
+  "queued-prompt": {
+    "source": "2026-12-19T13-22-18.654Z-checks",
+    "marks": [
+      {
+        "scenario": "queued-prompt",
+        "key": "startAt",
+        "value": 0
+      },
+      {
+        "scenario": "queued-prompt",
+        "key": "tool.typedAt",
+        "value": 2111.3
+      },
+      {
+        "scenario": "queued-prompt",
+        "key": "reply.typedAt",
+        "value": 13991.7
+      },
+      {
+        "scenario": "queued-prompt",
+        "key": "endAt",
+        "value": 23186.2
+      }
+    ],
+    "events": [
+      {
+        "at": 198,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "SessionStart",
+          "session_id": "queued-1"
+        },
+        "tag": "queued-prompt"
+      },
+      {
+        "at": 2355,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "UserPromptSubmit",
+          "prompt_id": "38a6c1b6-d068-437b-a160-06d9c4342388",
+          "prompt": "Use the Bash tool to run `sleep 6 && echo e1-queued`. Use no other tools. Reply with just the word one.",
+          "session_id": "queued-1"
+        },
+        "tag": "queued-prompt"
+      },
+      {
+        "at": 3889,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PreToolUse",
+          "prompt_id": "38a6c1b6-d068-437b-a160-06d9c4342388",
+          "tool_name": "Bash",
+          "session_id": "queued-1"
+        },
+        "tag": "queued-prompt"
+      },
+      {
+        "at": 5609,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "UserPromptSubmit",
+          "prompt_id": "38a6c1b6-d068-437b-a160-06d9c4342388",
+          "prompt": "After that, answer only: two.",
+          "session_id": "queued-1"
+        },
+        "tag": "queued-prompt"
+      },
+      {
+        "at": 9979,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PostToolUse",
+          "prompt_id": "38a6c1b6-d068-437b-a160-06d9c4342388",
+          "tool_name": "Bash",
+          "session_id": "queued-1"
+        },
+        "tag": "queued-prompt"
+      },
+      {
+        "at": 10990,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "Stop",
+          "prompt_id": "38a6c1b6-d068-437b-a160-06d9c4342388",
+          "last_assistant_message": "two",
+          "session_id": "queued-1"
+        },
+        "tag": "queued-prompt"
+      },
+      {
+        "at": 14228,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "UserPromptSubmit",
+          "prompt_id": "fedc3bdf-b4cb-44b1-93fe-c84fa9404bca",
+          "prompt": "Count from 1 to 600, one number per line, with no other text. Use no tools.",
+          "session_id": "queued-1"
+        },
+        "tag": "queued-prompt"
+      },
+      {
+        "at": 15047,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "UserPromptSubmit",
+          "prompt_id": "fedc3bdf-b4cb-44b1-93fe-c84fa9404bca",
+          "prompt": "After that, answer only: three.",
+          "session_id": "queued-1"
+        },
+        "tag": "queued-prompt"
+      },
+      {
+        "at": 18358,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "Stop",
+          "prompt_id": "fedc3bdf-b4cb-44b1-93fe-c84fa9404bca",
+          "last_assistant_message": "1\n2\n3\n…",
+          "session_id": "queued-1"
+        },
+        "tag": "queued-prompt"
+      },
+      {
+        "at": 19190,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "Stop",
+          "prompt_id": "77a7f70f-706c-46c5-a7d9-6f330cec8aa3",
+          "last_assistant_message": "three",
+          "session_id": "queued-1"
+        },
+        "tag": "queued-prompt"
+      },
+      {
+        "at": 22931,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "SessionEnd",
+          "prompt_id": "c5484e9d-99b9-4eee-a49a-ab1577670885",
+          "session_id": "queued-1"
+        },
+        "tag": "queued-prompt"
+      }
+    ],
+    "registry": [],
+    "statuses": []
   }
 }
