@@ -29,7 +29,7 @@ import { senderName } from '../../shared/message-sender';
 import type { SpendMark as Spend } from '../../shared/project-settings';
 import { turnStarter } from './activity-view';
 import { FlyAnswer } from './FlyAnswer';
-import { ScrollKey, useRevealDialog, useScrollCue, useTurns } from './FlyHud';
+import { ScrollKey, useRevealDialog, useScrollCue, useTurns, WHOLE_DIALOG } from './FlyHud';
 import { askedLabel, askedOf, cardOf, grownCell } from './fly-focus';
 import {
   ClaudeCardBody,
@@ -132,6 +132,12 @@ export function Overview({
     if (area === null) return;
     const measure = () => {
       setColumns(overviewColumns(area));
+      // T7-65: the grown tile's cap is the room the overview shows, under Fly's head and above its keys and ticker,
+      // which 70% of the window's height overran at 450 px; and a resize keeps the grown tile in view.
+      const pad = getComputedStyle(area);
+      const room = area.clientHeight - parseFloat(pad.paddingTop) - parseFloat(pad.paddingBottom);
+      area.style.setProperty('--fly-room', `${String(Math.max(0, room))}px`);
+      area.querySelector('.fly-tile.grown')?.scrollIntoView({ block: 'nearest' });
     };
     measure();
     const resized = new ResizeObserver(measure);
@@ -398,7 +404,15 @@ function PopoutBody({
         {asked?.open !== true && <Reply className="fly-reply fly-popout-reply" text={reply} />}
         <PlanSteps session={session} plans={plans} />
         {dialog && (
-          <div className="fly-popout-dialog" ref={dialogRef}>
+          <div
+            className={
+              // T7-65: a permission card shows from its title, its answer held at the body's foot, as the HUD's (T7-56).
+              card.dialog.kind === 'permission'
+                ? `fly-popout-dialog ${WHOLE_DIALOG}`
+                : 'fly-popout-dialog'
+            }
+            ref={dialogRef}
+          >
             <ClaudeCardBody card={card} />
             {/* Decision 8 as amended (T7-34): its buttons and its keys answer, as in the HUD; the arrows only move. */}
             <FlyAnswer card={card} active />
