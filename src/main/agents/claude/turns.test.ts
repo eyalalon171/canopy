@@ -13,6 +13,14 @@ const fixture = JSON.parse(
   readFileSync(new URL('turns.fixture.json', import.meta.url), 'utf8'),
 ) as (Record<string, unknown> & { last_assistant_message?: string })[];
 
+/**
+ * T7-66: e1's `queued-prompt` run of 2026-12-19 (2.1.353), a prompt typed during a tool call (`tool`) and one typed
+ * while a turn only replied (`reply`), only the fields the tracker reads kept and the counted reply cut short.
+ */
+const queuedFixture = JSON.parse(
+  readFileSync(new URL('turns-queued.fixture.json', import.meta.url), 'utf8'),
+) as Record<'tool' | 'reply', HookPayload[]>;
+
 /** A tracker on a driven clock, with numbered ids, and the records it reported. */
 function tracker() {
   let now = 1000;
@@ -148,6 +156,106 @@ describe('TurnTracker (sprint 5.19, P2)', () => {
     t.turns.stateEnded();
     t.turns.exit();
     expect(t.records).toEqual([]);
+  });
+});
+
+// T7-66: a prompt Claude Code queued during a turn, measured in e1's `queued-prompt`.
+describe('a prompt typed during a turn (T7-66)', () => {
+  /** Each hook as the adapter passes it: the tracker's, then the state rule's, whose light ends at each `Stop`. */
+  function replay(t: ReturnType<typeof tracker>, hooks: readonly HookPayload[]): void {
+    for (const hook of hooks) {
+      t.turns.hook(hook);
+      if (hook.hook_event_name === 'Stop') t.turns.stateEnded();
+      t.tick(500);
+    }
+  }
+
+  it('gets a turn of its own when it runs after the turn: its Stop has a prompt_id of its own (e1, 2.1.353)', () => {
+    const t = tracker();
+    const opened: FlyTurnOpened[] = [];
+    t.turns.started = (o) => opened.push(o);
+    replay(t, queuedFixture.reply);
+    expect(t.records.map((r) => [r.prompt, r.reply, r.ending, r.startedAt, r.endedAt])).toEqual([
+      [
+        'Count from 1 to 600, one number per line, with no other text. Use no tools.',
+        '1\n2\n3\n…',
+        'done',
+        1000,
+        2000,
+      ],
+      // From the first turn's end, when Claude Code ran it.
+      ['After that, answer only: three.', 'three', 'done', 2000, 2500],
+    ]);
+    expect(opened.map((o) => o.prompt)).toEqual([
+      'Count from 1 to 600, one number per line, with no other text. Use no tools.',
+      'After that, answer only: three.',
+    ]);
+  });
+
+  it("stays in the turn when a tool's result follows it, as the turn's one Stop answers it (e1, 2.1.353)", () => {
+    const t = tracker();
+    replay(t, queuedFixture.tool);
+    // Nothing waits after it: a later Stop of another prompt opens no turn.
+    t.hook('Stop', { prompt_id: 'later', last_assistant_message: 'no' });
+    expect(t.records.map((r) => [r.prompt, r.reply, r.tools])).toEqual([
+      [
+        'Use the Bash tool to run `sleep 6 && echo e1-queued`. Use no other tools. Reply with just the word one.',
+        'two',
+        [{ name: 'Bash', count: 1 }],
+      ],
+    ]);
+  });
+
+  it("counts its own turn's tools, and takes each queued prompt in order", () => {
+    const t = tracker();
+    t.hook('UserPromptSubmit', { prompt: 'first', prompt_id: 'p1' });
+    t.hook('UserPromptSubmit', { prompt: 'second', prompt_id: 'p1' });
+    t.hook('UserPromptSubmit', { prompt: 'third', prompt_id: 'p1' });
+    t.hook('Stop', { prompt_id: 'p1' });
+    t.hook('PreToolUse', { prompt_id: 'p2', tool_name: 'Read' });
+    t.hook('PostToolUse', { prompt_id: 'p2', tool_name: 'Read' });
+    t.hook('Stop', { prompt_id: 'p2', last_assistant_message: 'read' });
+    t.hook('Stop', { prompt_id: 'p3', last_assistant_message: 'and' });
+    expect(t.records.map((r) => [r.prompt, r.reply ?? '', r.tools.length])).toEqual([
+      ['first', '', 0],
+      ['second', 'read', 1],
+      ['third', 'and', 0],
+    ]);
+  });
+
+  it('is dropped by an Esc, a prompt of its own, a new conversation or an exit, and never opens at SessionEnd', () => {
+    const queue = (t: ReturnType<typeof tracker>, id: string) => {
+      t.hook('UserPromptSubmit', { prompt: `${id} first`, prompt_id: id });
+      t.hook('UserPromptSubmit', { prompt: `${id} queued`, prompt_id: id });
+    };
+    const esc = tracker();
+    queue(esc, 'p1');
+    esc.turns.stateEnded();
+    esc.hook('Stop', { prompt_id: 'p2' });
+    expect(esc.records.map((r) => r.prompt)).toEqual(['p1 first']);
+
+    const typed = tracker();
+    queue(typed, 'p1');
+    typed.hook('Stop', { prompt_id: 'p1' });
+    typed.hook('UserPromptSubmit', { prompt: 'typed', prompt_id: 'p2' });
+    typed.hook('Stop', { prompt_id: 'p2' });
+    typed.hook('Stop', { prompt_id: 'p3' });
+    expect(typed.records.map((r) => r.prompt)).toEqual(['p1 first', 'typed']);
+
+    const cleared = tracker();
+    queue(cleared, 'p1');
+    cleared.hook('Stop', { prompt_id: 'p1' });
+    cleared.turns.newConversation('c2');
+    cleared.hook('Stop', { prompt_id: 'p2' });
+    expect(cleared.records.map((r) => r.prompt)).toEqual(['p1 first']);
+
+    const ended = tracker();
+    queue(ended, 'p1');
+    ended.hook('Stop', { prompt_id: 'p1' });
+    ended.hook('SessionEnd', { prompt_id: 'p9', reason: 'clear' });
+    ended.turns.exit();
+    ended.hook('Stop', { prompt_id: 'p2' });
+    expect(ended.records.map((r) => r.prompt)).toEqual(['p1 first']);
   });
 });
 
