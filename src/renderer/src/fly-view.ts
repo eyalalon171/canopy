@@ -892,7 +892,7 @@ export function railMark(
 
 /** One of a session's marks in *Fly* (T7-41): its words, the class that colours it, and its tooltip. */
 export interface SessionMark {
-  readonly kind: 'chip' | 'asks' | 'gone' | 'waits' | 'setup' | 'messages';
+  readonly kind: 'chip' | 'asks' | 'waits' | 'setup' | 'messages';
   readonly text: string;
   /** The pill's own classes: the sidebar's (`batch-chip gating`, `setup-mark failed`), so it reads the same. */
   readonly className: string;
@@ -915,8 +915,9 @@ const SETUP_WORDS: Readonly<Record<SetupMark['kind'], string>> = {
 
 /**
  * A session's marks as its sidebar card has them (T7-41), in the spike's order: the merge chip (its train's label
- * where it rides one), *asks you*, *folder gone*, what its branch waits on, the setup mark and new messages. The wait
- * is left out while the chip already says `needs main`. None for a session that has none.
+ * where it rides one), *asks you*, what its branch waits on, the setup mark and new messages. The wait is left out
+ * while the chip already says `needs main`. None for a session that has none. No *folder gone* (T4-65): main marks
+ * `gone` only on a saved session that isn't running (`savedForWindow`), and Fly shows running sessions alone.
  */
 export function sessionMarks(session: SessionEntry, from: MarkSources): SessionMark[] {
   const marks: SessionMark[] = [];
@@ -939,14 +940,6 @@ export function sessionMarks(session: SessionEntry, from: MarkSources): SessionM
       text: 'asks you',
       className: 'fly-mark-asks',
       title: 'Asks you: something waits for your answer',
-    });
-  }
-  if (session.gone) {
-    marks.push({
-      kind: 'gone',
-      text: 'folder gone',
-      className: 'session-gone',
-      title: 'Its folder is gone from the disk',
     });
   }
   const wait = inBatch === undefined ? undefined : waitingMark(inBatch.branch, inBatch.batch.base);
